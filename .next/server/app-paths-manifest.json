@@ -1,8 +1,0 @@
-{
-  "/invoices/new/page": "app/invoices/new/page.js",
-  "/invoices/[id]/page": "app/invoices/[id]/page.js",
-  "/invoices/page": "app/invoices/page.js",
-  "/parties/page": "app/parties/page.js",
-  "/payments/page": "app/payments/page.js",
-  "/dashboard/page": "app/dashboard/page.js"
-}

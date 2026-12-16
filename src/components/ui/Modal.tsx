@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { X } from 'lucide-react';
 
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
   subtitle?: string;
+  eyebrow?: string;
   children: React.ReactNode;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl';
 }
@@ -17,6 +17,7 @@ export const Modal: React.FC<ModalProps> = ({
   onClose,
   title,
   subtitle,
+  eyebrow,
   children,
   maxWidth = 'lg',
 }) => {
@@ -47,32 +48,44 @@ export const Modal: React.FC<ModalProps> = ({
   }[maxWidth];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-      <div 
-        className="fixed inset-0" 
-        onClick={onClose} 
-      />
-      <div 
-        className={`relative w-full ${widthClass} max-h-[90vh] flex flex-col bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden z-10 animate-scaleUp`}
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-light-scrim/50 p-gutter-md overflow-y-auto"
+    >
+      <div className="fixed inset-0" onClick={onClose} />
+      <div
+        className={`relative w-full ${widthClass} max-h-[90vh] flex flex-col bg-light-surface-container-lowest border border-border-strong rounded shadow-xl overflow-hidden z-10`}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-          <div>
-            <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
-            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+        <header className="flex items-center justify-between gap-gutter-sm px-gutter-lg py-gutter-md border-b border-border-subtle bg-light-surface-container-lowest">
+          <div className="min-w-0">
+            {eyebrow && (
+              <span className="font-label text-label-sm uppercase text-light-primary block">
+                {eyebrow}
+              </span>
+            )}
+            <h3 className="font-headline text-headline-md text-light-on-surface leading-tight">
+              {title}
+            </h3>
+            {subtitle && (
+              <p className="font-body text-body-sm text-light-on-surface-variant mt-gutter-xs">
+                {subtitle}
+              </p>
+            )}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+            aria-label="Close modal"
+            className="p-gutter-xs rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change ease-state-change shrink-0"
           >
-            <X className="w-5 h-5" />
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+              close
+            </span>
           </button>
-        </div>
+        </header>
 
-        {/* Content */}
-        <div className="p-6 overflow-y-auto flex-1">
-          {children}
-        </div>
+        <div className="p-gutter-lg overflow-y-auto flex-1">{children}</div>
       </div>
     </div>
   );

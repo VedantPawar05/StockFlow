@@ -1,494 +1,998 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AppLayout } from '@/components/layout/AppLayout';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { AppLayout, useWorkspace } from '@/components/layout/AppLayout';
 import { DataService } from '@/lib/storage';
 import { Party, PartyType } from '@/types/database';
 import { formatCurrency, INDIAN_STATES } from '@/lib/gst';
+import { hasPermission } from '@/lib/rbac';
+import { isValidGSTIN, isValidPhone, isValidPincode, validateNonNegativeNumber } from '@/lib/validation';
 import { Badge } from '@/components/ui/Badge';
+import { KpiCard } from '@/components/ui/KpiCard';
 import { Modal } from '@/components/ui/Modal';
-import { 
-  Users, 
-  UserPlus, 
-  Search, 
-  Edit, 
-  Trash2, 
-  FileSpreadsheet, 
-  Phone, 
-  MapPin,
-  Building2,
-  Receipt
-} from 'lucide-react';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Pagination } from '@/components/ui/Pagination';
+import { useToast } from '@/components/ui/Toast';
 
-export default function PartiesPage() {
+const PAGE_SIZE = 8;
+
+function PartiesContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { workspace, refreshWorkspace } = useWorkspace();
+  const { showToast } = useToast();
+  const canManageParties = hasPermission(workspace?.profile?.role, 'manage_parties');
+  const canManagePayments = hasPermission(workspace?.profile?.role, 'manage_payments');
+
   const [parties, setParties] = useState<Party[]>([]);
+  const [totalParties, setTotalParties] = useState(0);
+  const [availableStates, setAvailableStates] = useState<string[]>([]);
+  const [summary, setSummary] = useState({
+    totalCount: 0,
+    activeCount: 0,
+    customersCount: 0,
+    suppliersCount: 0,
+    totalReceivables: 0,
+    totalPayables: 0,
+  });
   const [loading, setLoading] = useState(true);
-  const [filterType, setFilterType] = useState<'all' | 'customer' | 'supplier'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [error, setError] = useState('');
 
-  // Modal
+  // Tabs & Filters synced with URL
+  const initialTabParam = searchParams.get('tab');
+  const initialTab: 'all' | 'customer' | 'supplier' =
+    initialTabParam === 'customer' || initialTabParam === 'supplier' ? initialTabParam : 'all';
+
+  const [tabType, setTabType] = useState<'all' | 'customer' | 'supplier'>(initialTab);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [stateFilter, setStateFilter] = useState('all');
+  const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [page, setPage] = useState(1);
+
+  // Modals
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedParty, setSelectedParty] = useState<Party | null>(null);
+  const [editingParty, setEditingParty] = useState<Party | null>(null);
+  const [viewParty, setViewParty] = useState<Party | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Party | null>(null);
 
   const [form, setForm] = useState<{
     type: PartyType;
     name: string;
-    gstin: string;
+    contact_person: string;
     phone: string;
     email: string;
+    gstin: string;
+    state: string;
     address: string;
     city: string;
-    state: string;
     pincode: string;
     opening_balance: number;
+    opening_balance_type: 'receivable' | 'payable';
+    is_active: boolean;
   }>({
     type: 'customer',
     name: '',
-    gstin: '',
+    contact_person: '',
     phone: '',
     email: '',
+    gstin: '',
+    state: 'Maharashtra',
     address: '',
     city: '',
-    state: 'Maharashtra',
     pincode: '',
     opening_balance: 0,
+    opening_balance_type: 'receivable',
+    is_active: true,
   });
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const loadParties = async () => {
-    setLoading(true);
-    const data = await DataService.getParties();
-    setParties(data);
-    setLoading(false);
+  useEffect(() => {
+    const param = searchParams.get('tab');
+    const resolved: 'all' | 'customer' | 'supplier' =
+      param === 'customer' || param === 'supplier' ? param : 'all';
+    setTabType(resolved);
+  }, [searchParams]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const handleTabChange = (nextTab: 'all' | 'customer' | 'supplier') => {
+    setTabType(nextTab);
+    setPage(1);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('action');
+    if (nextTab === 'all') params.delete('tab');
+    else params.set('tab', nextTab);
+    const qs = params.toString();
+    router.push(qs ? `/parties?${qs}` : '/parties', { scroll: false });
   };
+
+  const loadParties = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await DataService.getPartiesPage({
+        page,
+        pageSize: PAGE_SIZE,
+        type: tabType,
+        state: stateFilter,
+        activeStatus: activeFilter,
+        q: debouncedQuery,
+      });
+      setParties(data.parties);
+      setTotalParties(data.total);
+      setAvailableStates(data.availableStates);
+      setSummary(data.summary);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to load parties.');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, tabType, stateFilter, activeFilter, debouncedQuery]);
 
   useEffect(() => {
     loadParties();
-  }, []);
+  }, [loadParties]);
 
-  const filteredParties = parties.filter((party) => {
-    const matchesSearch =
-      party.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (party.gstin && party.gstin.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (party.phone && party.phone.includes(searchQuery)) ||
-      (party.city && party.city.toLowerCase().includes(searchQuery.toLowerCase()));
-
-    const matchesType =
-      filterType === 'all' ? true : party.type === filterType || party.type === 'both';
-
-    return matchesSearch && matchesType;
-  });
-
-  const openNewPartyModal = () => {
-    setSelectedParty(null);
+  const openNewModal = useCallback(() => {
+    if (!canManageParties) {
+      showToast('You do not have permission to create parties.', 'error');
+      return;
+    }
+    setEditingParty(null);
+    setFormError('');
     setForm({
       type: 'customer',
       name: '',
-      gstin: '',
+      contact_person: '',
       phone: '',
       email: '',
+      gstin: '',
+      state: 'Maharashtra',
       address: '',
       city: '',
-      state: 'Maharashtra',
       pincode: '',
       opening_balance: 0,
+      opening_balance_type: 'receivable',
+      is_active: true,
     });
     setIsModalOpen(true);
-  };
+  }, [canManageParties, showToast]);
 
-  const openEditPartyModal = (party: Party) => {
-    setSelectedParty(party);
+  useEffect(() => {
+    if (!loading && searchParams.get('action') === 'add') {
+      openNewModal();
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete('action');
+      const qs = params.toString();
+      router.replace(qs ? `/parties?${qs}` : '/parties', { scroll: false });
+    }
+  }, [loading, searchParams, openNewModal, router]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedQuery, tabType, stateFilter, activeFilter]);
+
+  const openEditModal = (party: Party) => {
+    setEditingParty(party);
+    setFormError('');
     setForm({
       type: party.type,
       name: party.name,
-      gstin: party.gstin || '',
+      contact_person: party.contact_person || '',
       phone: party.phone || '',
       email: party.email || '',
+      gstin: party.gstin || '',
+      state: party.state || 'Maharashtra',
       address: party.address || '',
       city: party.city || '',
-      state: party.state || 'Maharashtra',
       pincode: party.pincode || '',
-      opening_balance: party.opening_balance,
+      opening_balance: party.opening_balance || 0,
+      opening_balance_type:
+        party.opening_balance_type || (party.type === 'supplier' ? 'payable' : 'receivable'),
+      is_active: party.is_active ?? true,
     });
     setIsModalOpen(true);
   };
 
   const handleSaveParty = async (e: React.FormEvent) => {
     e.preventDefault();
-    await DataService.saveParty({
-      id: selectedParty?.id,
-      ...form,
-      opening_balance: Number(form.opening_balance),
-    });
-    setIsModalOpen(false);
-    loadParties();
-  };
+    setFormError('');
 
-  const handleDeleteParty = async (id: string) => {
-    if (confirm('Are you sure you want to delete this party?')) {
-      await DataService.deleteParty(id);
-      loadParties();
+    if (!form.name.trim()) {
+      setFormError('Party name is required.');
+      return;
+    }
+    if (form.gstin.trim() && !isValidGSTIN(form.gstin)) {
+      setFormError('Invalid GSTIN format. Must be a valid 15-character GSTIN.');
+      return;
+    }
+    if (form.phone.trim() && !isValidPhone(form.phone)) {
+      setFormError('Phone number must contain 10 to 15 digits.');
+      return;
+    }
+    if (form.pincode.trim() && !isValidPincode(form.pincode)) {
+      setFormError('PIN code must be a valid 6-digit Indian postal code.');
+      return;
+    }
+    const balErr = validateNonNegativeNumber(Number(form.opening_balance), 'Opening balance');
+    if (balErr) {
+      setFormError(balErr);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await DataService.saveParty({
+        id: editingParty?.id,
+        ...form,
+        opening_balance: Number(form.opening_balance || 0),
+      });
+      setIsModalOpen(false);
+      showToast(editingParty ? 'Party updated.' : `Added party: ${form.name.trim()}`);
+      await Promise.all([loadParties(), refreshWorkspace()]);
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : 'Failed to save party.');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const totalCustomers = parties.filter(p => p.type === 'customer' || p.type === 'both').length;
-  const totalSuppliers = parties.filter(p => p.type === 'supplier' || p.type === 'both').length;
+  const handleDeleteParty = async () => {
+    if (!deleteTarget) return;
+    await DataService.deleteParty(deleteTarget.id);
+    showToast(`Deleted party ${deleteTarget.name}.`);
+    await Promise.all([loadParties(), refreshWorkspace()]);
+  };
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setDebouncedQuery('');
+    handleTabChange('all');
+    setStateFilter('all');
+    setActiveFilter('all');
+  };
 
   return (
-    <AppLayout>
-      <div className="space-y-6">
-        {/* Title and Top Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <Users className="w-6 h-6 text-sky-600" />
-              Party Master
-            </h1>
-            <p className="text-sm text-slate-500 mt-0.5">
-              Manage buyers, suppliers, GSTINs, states, and opening balances.
-            </p>
+    <div className="flex flex-col gap-gutter-xl">
+      {/* Page Header */}
+      <section className="bg-light-surface-container-lowest border border-border-subtle rounded p-gutter-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-gutter-md">
+        <div className="flex flex-col gap-gutter-xs">
+          <div className="flex flex-wrap items-center gap-gutter-sm">
+            <h2 className="font-headline text-headline-lg text-light-on-surface">Parties</h2>
+            <span className="font-label text-label-md px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container-low border border-border-subtle text-light-on-surface-variant">
+              B2B Directory
+            </span>
           </div>
-
-          <button
-            onClick={openNewPartyModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold shadow-xs transition"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>Add New Party</span>
-          </button>
+          <p className="font-body text-body-md text-light-on-surface-variant text-pretty max-w-prose">
+            Manage your customers and suppliers, GSTINs, place of supply states, and party ledgers.
+          </p>
         </div>
 
-        {/* Tab Filters */}
-        <div className="flex border-b border-slate-200 gap-6 text-sm font-medium">
+        {canManageParties && (
           <button
-            onClick={() => setFilterType('all')}
-            className={`pb-3 border-b-2 transition-colors flex items-center gap-2 ${
-              filterType === 'all'
-                ? 'border-sky-600 text-sky-600 font-semibold'
-                : 'border-transparent text-slate-500 hover:text-slate-700'
+            type="button"
+            onClick={openNewModal}
+            className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm bg-light-primary text-light-on-primary rounded border border-light-primary font-label text-label-lg hover:bg-light-primary-container shrink-0"
+          >
+            <span className="material-symbols-outlined text-title-md">person_add</span>
+            <span>+ Add Party</span>
+          </button>
+        )}
+      </section>
+
+      {/* 4 Summary Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
+        <KpiCard
+          label="Total Parties"
+          value={summary.totalCount}
+          subtext={`${summary.activeCount} active · ${summary.totalCount - summary.activeCount} inactive`}
+          badgeText="Directory"
+          badgeTone="neutral"
+          icon="groups"
+          iconTone="primary"
+        />
+        <KpiCard
+          label="Customers"
+          value={summary.customersCount}
+          subtext="Buyers & distributors"
+          badgeText="Sales"
+          badgeTone="success"
+          icon="storefront"
+          iconTone="success"
+        />
+        <KpiCard
+          label="Suppliers"
+          value={summary.suppliersCount}
+          subtext={`${formatCurrency(summary.totalPayables)} payable`}
+          badgeText="Vendors"
+          badgeTone="neutral"
+          icon="local_shipping"
+          iconTone="neutral"
+        />
+        <KpiCard
+          label="Outstanding Receivables"
+          value={formatCurrency(summary.totalReceivables)}
+          subtext="Net receivable across customers"
+          badgeText={summary.totalReceivables > 0 ? 'Collectible' : 'Settled'}
+          badgeTone={summary.totalReceivables > 0 ? 'warning' : 'success'}
+          icon="call_received"
+          iconTone="warning"
+        />
+      </section>
+
+      {error && (
+        <div className="p-gutter-md rounded bg-danger-container text-on-danger-container font-body text-body-sm">
+          {error}
+        </div>
+      )}
+
+      {/* Main Directory Card */}
+      <section className="bg-light-surface-container-lowest border border-border-subtle rounded flex flex-col">
+        {/* Tabs */}
+        <div
+          role="tablist"
+          aria-label="Party Type Tabs"
+          className="px-gutter-lg pt-gutter-sm border-b border-border-subtle flex flex-wrap items-center gap-gutter-md bg-light-surface-container-low"
+        >
+          <button
+            role="tab"
+            type="button"
+            aria-selected={tabType === 'all'}
+            onClick={() => handleTabChange('all')}
+            className={`pb-gutter-sm pt-gutter-xs border-b-2 flex items-center gap-gutter-xs font-label text-label-lg ${
+              tabType === 'all'
+                ? 'border-light-primary text-light-primary'
+                : 'border-transparent text-light-on-surface-variant hover:text-light-on-surface'
             }`}
           >
             <span>All Parties</span>
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-xs text-slate-600 font-bold">
-              {parties.length}
+            <span className="font-label text-label-sm px-gutter-xs rounded-sm bg-light-surface-container border border-border-subtle text-light-on-surface tabular-nums">
+              {summary.totalCount}
             </span>
           </button>
 
           <button
-            onClick={() => setFilterType('customer')}
-            className={`pb-3 border-b-2 transition-colors flex items-center gap-2 ${
-              filterType === 'customer'
-                ? 'border-sky-600 text-sky-600 font-semibold'
-                : 'border-transparent text-slate-500 hover:text-slate-700'
+            role="tab"
+            type="button"
+            aria-selected={tabType === 'customer'}
+            onClick={() => handleTabChange('customer')}
+            className={`pb-gutter-sm pt-gutter-xs border-b-2 flex items-center gap-gutter-xs font-label text-label-lg ${
+              tabType === 'customer'
+                ? 'border-light-primary text-light-primary'
+                : 'border-transparent text-light-on-surface-variant hover:text-light-on-surface'
             }`}
           >
-            <span>Customers (Buyers)</span>
-            <span className="px-2 py-0.5 rounded-full bg-sky-100 text-xs text-sky-700 font-bold">
-              {totalCustomers}
+            <span>Customers</span>
+            <span className="font-label text-label-sm px-gutter-xs rounded-sm bg-success-container text-on-success-container tabular-nums">
+              {summary.customersCount}
             </span>
           </button>
 
           <button
-            onClick={() => setFilterType('supplier')}
-            className={`pb-3 border-b-2 transition-colors flex items-center gap-2 ${
-              filterType === 'supplier'
-                ? 'border-sky-600 text-sky-600 font-semibold'
-                : 'border-transparent text-slate-500 hover:text-slate-700'
+            role="tab"
+            type="button"
+            aria-selected={tabType === 'supplier'}
+            onClick={() => handleTabChange('supplier')}
+            className={`pb-gutter-sm pt-gutter-xs border-b-2 flex items-center gap-gutter-xs font-label text-label-lg ${
+              tabType === 'supplier'
+                ? 'border-light-primary text-light-primary'
+                : 'border-transparent text-light-on-surface-variant hover:text-light-on-surface'
             }`}
           >
-            <span>Suppliers (Vendors)</span>
-            <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-xs text-indigo-700 font-bold">
-              {totalSuppliers}
+            <span>Suppliers</span>
+            <span className="font-label text-label-sm px-gutter-xs rounded-sm bg-warning-container text-on-warning-container tabular-nums">
+              {summary.suppliersCount}
             </span>
           </button>
         </div>
 
-        {/* Party Card / Table Container */}
-        <div className="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
-          {/* Search Bar */}
-          <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+        {/* Search & Filters */}
+        <div className="p-gutter-md lg:px-gutter-lg border-b border-border-subtle flex flex-col xl:flex-row xl:items-center xl:justify-between gap-gutter-sm">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-gutter-sm flex-1">
+            <div className="flex items-center gap-gutter-sm bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs flex-1 min-w-[240px] max-w-md focus-within:border-light-primary">
+              <span className="material-symbols-outlined text-title-md text-light-on-surface-variant">
+                search
+              </span>
               <input
-                type="text"
-                placeholder="Search party by name, GSTIN, phone, or city..."
+                type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                placeholder="Search by party name, phone, or GSTIN..."
+                className="w-full bg-transparent border-0 p-0 text-body-sm font-body text-light-on-surface placeholder:text-light-on-surface-variant focus:ring-0 focus:outline-none"
               />
             </div>
+
+            <select
+              aria-label="Filter by party type"
+              value={tabType}
+              onChange={(e) => handleTabChange(e.target.value as 'all' | 'customer' | 'supplier')}
+              className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-body-sm font-body text-light-on-surface"
+            >
+              <option value="all">All Types</option>
+              <option value="customer">Customers</option>
+              <option value="supplier">Suppliers</option>
+            </select>
+
+            <select
+              aria-label="Filter by state"
+              value={stateFilter}
+              onChange={(e) => setStateFilter(e.target.value)}
+              className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-body-sm font-body text-light-on-surface"
+            >
+              <option value="all">All States</option>
+              {availableStates.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by active status"
+              value={activeFilter}
+              onChange={(e) => setActiveFilter(e.target.value as 'all' | 'active' | 'inactive')}
+              className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-body-sm font-body text-light-on-surface"
+            >
+              <option value="all">All Statuses</option>
+              <option value="active">Active Only</option>
+              <option value="inactive">Inactive Only</option>
+            </select>
           </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-slate-50 text-slate-600 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-200">
-                <tr>
-                  <th className="px-4 py-3">Party Name</th>
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">GSTIN / State</th>
-                  <th className="px-4 py-3">Contact</th>
-                  <th className="px-4 py-3 text-right">Opening Balance</th>
-                  <th className="px-4 py-3 text-right">Ledger & Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {filteredParties.length === 0 ? (
+          <span className="font-body text-body-sm text-light-on-surface-variant tabular-nums">
+            Showing {totalParties} {totalParties === 1 ? 'party' : 'parties'}
+          </span>
+        </div>
+
+        {/* Table or Empty State */}
+        {loading ? (
+          <div className="p-section text-center font-body text-body-sm text-light-on-surface-variant">
+            Loading parties from PostgreSQL...
+          </div>
+        ) : parties.length === 0 ? (
+          <div className="p-section flex flex-col items-center justify-center text-center gap-gutter-sm">
+            <span className="w-12 h-12 rounded bg-light-surface-container-low border border-border-subtle flex items-center justify-center">
+              <span className="material-symbols-outlined text-headline-md text-light-on-surface-variant">
+                person_search
+              </span>
+            </span>
+            <h3 className="font-headline text-headline-sm text-light-on-surface">
+              No matching parties found
+            </h3>
+            <p className="font-body text-body-sm text-light-on-surface-variant max-w-prose">
+              No customers or suppliers match your current filters. Reset filters or add a new party.
+            </p>
+            <div className="flex items-center gap-gutter-sm pt-gutter-xs">
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-gutter-md py-gutter-sm rounded border border-border-strong bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg"
+              >
+                Clear filters
+              </button>
+              {canManageParties && (
+                <button
+                  type="button"
+                  onClick={openNewModal}
+                  className="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg"
+                >
+                  + Add Party
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="w-full overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead className="bg-light-surface-container-low border-b border-border-subtle">
                   <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
-                      No parties found. Add your first customer or supplier above.
-                    </td>
+                    <th className="px-gutter-sm py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                      Party Name
+                    </th>
+                    <th className="px-gutter-sm py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                      Party Type
+                    </th>
+                    <th className="px-gutter-sm py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                      Contact Person
+                    </th>
+                    <th className="px-gutter-sm py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                      Phone
+                    </th>
+                    <th className="px-gutter-sm py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                      GSTIN
+                    </th>
+                    <th className="px-gutter-sm py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                      State
+                    </th>
+                    <th className="px-gutter-sm py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant text-right">
+                      Outstanding Balance
+                    </th>
+                    <th className="px-gutter-sm py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant text-right">
+                      Actions
+                    </th>
                   </tr>
-                ) : (
-                  filteredParties.map((party) => (
-                    <tr key={party.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5">
-                        <div className="font-semibold text-slate-900">{party.name}</div>
-                        {party.address && (
-                          <div className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
-                            <MapPin className="w-3 h-3" />
-                            <span>
-                              {party.address}, {party.city}
+                </thead>
+                <tbody className="divide-y divide-border-subtle">
+                  {parties.map((party) => (
+                    <tr
+                      key={party.id}
+                      className="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change"
+                    >
+                      <td className="px-gutter-sm py-gutter-sm">
+                        <div className="flex items-center gap-gutter-xs">
+                          <span className="font-title text-title-sm text-light-on-surface">
+                            {party.name}
+                          </span>
+                          {!party.is_active && (
+                            <span className="font-label text-label-sm uppercase px-gutter-xs rounded-sm bg-light-surface-container border border-border-subtle text-light-on-surface-variant">
+                              Inactive
                             </span>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-gutter-sm py-gutter-sm whitespace-nowrap">
                         <Badge
                           variant={
                             party.type === 'customer'
-                              ? 'info'
+                              ? 'success'
                               : party.type === 'supplier'
                               ? 'warning'
-                              : 'default'
+                              : 'info'
                           }
                         >
-                          {party.type.toUpperCase()}
+                          {party.type}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3.5">
-                        <div className="font-mono text-xs text-slate-800 font-semibold">
-                          {party.gstin || 'URP (No GSTIN)'}
+                      <td className="px-gutter-sm py-gutter-sm whitespace-nowrap font-body text-body-sm text-light-on-surface">
+                        {party.contact_person || '—'}
+                      </td>
+                      <td className="px-gutter-sm py-gutter-sm whitespace-nowrap font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                        {party.phone || '—'}
+                      </td>
+                      <td className="px-gutter-sm py-gutter-sm whitespace-nowrap font-mono text-mono-sm text-light-on-surface-variant">
+                        {party.gstin || 'URP'}
+                      </td>
+                      <td className="px-gutter-sm py-gutter-sm whitespace-nowrap font-body text-body-sm text-light-on-surface">
+                        {party.state}
+                      </td>
+                      <td className="px-gutter-sm py-gutter-sm text-right whitespace-nowrap">
+                        <div className="flex flex-col items-end">
+                          <span
+                            className={`font-mono text-mono-sm tabular-nums ${
+                              party.balance_direction === 'receivable'
+                                ? 'text-success'
+                                : party.balance_direction === 'payable'
+                                ? 'text-danger'
+                                : 'text-light-on-surface-variant'
+                            }`}
+                          >
+                            {formatCurrency(party.outstanding_balance || 0)}
+                          </span>
+                          <span
+                            className={`font-label text-label-sm ${
+                              party.balance_direction === 'receivable'
+                                ? 'text-success'
+                                : party.balance_direction === 'payable'
+                                ? 'text-danger'
+                                : 'text-light-on-surface-variant'
+                            }`}
+                          >
+                            {party.balance_direction === 'receivable'
+                              ? 'Receivable'
+                              : party.balance_direction === 'payable'
+                              ? 'Payable'
+                              : 'Settled'}
+                          </span>
                         </div>
-                        <div className="text-xs text-slate-500">{party.state}</div>
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600">
-                        {party.phone && (
-                          <div className="flex items-center gap-1">
-                            <Phone className="w-3 h-3 text-slate-400" />
-                            <span>{party.phone}</span>
-                          </div>
-                        )}
-                        {party.email && <div className="text-slate-400">{party.email}</div>}
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-medium text-slate-900">
-                        {formatCurrency(party.opening_balance)}
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                      <td className="px-gutter-sm py-gutter-sm text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-gutter-xs">
+                          <button
+                            type="button"
+                            title="View Details"
+                            onClick={() => setViewParty(party)}
+                            className="p-gutter-xs rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"
+                          >
+                            <span className="material-symbols-outlined text-title-sm">
+                              visibility
+                            </span>
+                          </button>
+                          {canManageParties && (
+                            <button
+                              type="button"
+                              title="Edit Party"
+                              onClick={() => openEditModal(party)}
+                              className="p-gutter-xs rounded text-light-on-surface-variant hover:text-light-primary hover:bg-light-surface-container"
+                            >
+                              <span className="material-symbols-outlined text-title-sm">edit</span>
+                            </button>
+                          )}
                           <Link
                             href={`/parties/${party.id}/ledger`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-sky-50 text-sky-700 border border-slate-200 rounded-md text-xs font-medium transition"
+                            title="View Ledger"
+                            className="p-gutter-xs rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"
                           >
-                            <FileSpreadsheet className="w-3.5 h-3.5" />
-                            <span>Ledger</span>
+                            <span className="material-symbols-outlined text-title-sm">
+                              menu_book
+                            </span>
                           </Link>
-                          <button
-                            onClick={() => openEditPartyModal(party)}
-                            className="p-1.5 text-sky-600 hover:bg-sky-50 rounded-lg transition"
-                            title="Edit Party"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteParty(party.id)}
-                            className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition"
-                            title="Delete Party"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {canManagePayments && (
+                            <button
+                              type="button"
+                              title="Record Payment"
+                              onClick={() =>
+                                router.push(`/payments?action=record&partyId=${party.id}`)
+                              }
+                              className="p-gutter-xs rounded text-light-on-surface-variant hover:text-light-secondary hover:bg-light-surface-container"
+                            >
+                              <span className="material-symbols-outlined text-title-sm">
+                                payments
+                              </span>
+                            </button>
+                          )}
+                          {canManageParties && (
+                            <button
+                              type="button"
+                              title="Delete Party"
+                              onClick={() => setDeleteTarget(party)}
+                              className="p-gutter-xs rounded text-light-on-surface-variant hover:text-danger hover:bg-danger-container"
+                            >
+                              <span className="material-symbols-outlined text-title-sm">delete</span>
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Modal: Add or Edit Party */}
-        <Modal
-          isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
-          title={selectedParty ? 'Edit Party Details' : 'Add New Customer or Supplier'}
-          subtitle="Configure GSTIN, address, state for interstate GST rules, and opening balance"
-          maxWidth="2xl"
-        >
-          <form onSubmit={handleSaveParty} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Party Type *
-                </label>
-                <select
-                  value={form.type}
-                  onChange={(e) => setForm({ ...form, type: e.target.value as PartyType })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-                >
-                  <option value="customer">Customer (Buyer)</option>
-                  <option value="supplier">Supplier (Vendor)</option>
-                  <option value="both">Both (Customer & Supplier)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Business / Party Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="e.g. Acme Fabrications Pvt Ltd"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  GSTIN (15-digit GST Number)
-                </label>
-                <input
-                  type="text"
-                  maxLength={15}
-                  value={form.gstin}
-                  onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
-                  placeholder="e.g. 27AABCT2345K1Z8"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-500 uppercase"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  State (Place of Supply) *
-                </label>
-                <select
-                  required
-                  value={form.state}
-                  onChange={(e) => setForm({ ...form, state: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-                >
-                  {INDIAN_STATES.map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
                   ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Phone / Mobile
-                </label>
-                <input
-                  type="text"
-                  value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  placeholder="+91 98765 43210"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  placeholder="billing@company.com"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Billing Address
-                </label>
-                <input
-                  type="text"
-                  value={form.address}
-                  onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  placeholder="Plot 10, Industrial Estate..."
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  City
-                </label>
-                <input
-                  type="text"
-                  value={form.city}
-                  onChange={(e) => setForm({ ...form, city: e.target.value })}
-                  placeholder="Pune / Mumbai"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Pincode
-                </label>
-                <input
-                  type="text"
-                  value={form.pincode}
-                  onChange={(e) => setForm({ ...form, pincode: e.target.value })}
-                  placeholder="411019"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Opening Balance (₹)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={form.opening_balance}
-                  onChange={(e) => setForm({ ...form, opening_balance: Number(e.target.value) })}
-                  placeholder="0.00"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-                />
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Existing balance prior to app setup (Receivable for customer / Payable for supplier).
-                </p>
-              </div>
+                </tbody>
+              </table>
             </div>
 
-            <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold transition"
-              >
-                {selectedParty ? 'Update Party' : 'Create Party'}
-              </button>
+            <Pagination
+              currentPage={page}
+              pageSize={PAGE_SIZE}
+              totalItems={totalParties}
+              itemLabel="parties"
+              onPageChange={setPage}
+            />
+          </>
+        )}
+      </section>
+
+      {/* Modal: Add / Edit Party */}
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingParty ? 'Edit Party Details' : 'Add New Party'}
+        subtitle="Register a customer or supplier with GSTIN, state, and opening ledger balance."
+        maxWidth="2xl"
+      >
+        <form onSubmit={handleSaveParty} className="flex flex-col gap-gutter-md">
+          {formError && (
+            <div className="p-gutter-sm rounded bg-danger-container text-on-danger-container font-body text-body-sm">
+              {formError}
             </div>
-          </form>
-        </Modal>
-      </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <div className="sm:col-span-2 flex flex-col gap-gutter-xs">
+              <label className="font-label text-label-md text-light-on-surface">
+                Party Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                placeholder="e.g. Bharat Forge Components Pvt Ltd"
+                className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-body-sm font-body text-light-on-surface"
+              />
+            </div>
+
+            <div className="flex flex-col gap-gutter-xs">
+              <label className="font-label text-label-md text-light-on-surface">
+                Party Type *
+              </label>
+              <select
+                value={form.type}
+                onChange={(e) => {
+                  const newType = e.target.value as PartyType;
+                  setForm({
+                    ...form,
+                    type: newType,
+                    opening_balance_type: newType === 'supplier' ? 'payable' : 'receivable',
+                  });
+                }}
+                className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-body-sm font-body text-light-on-surface"
+              >
+                <option value="customer">Customer</option>
+                <option value="supplier">Supplier</option>
+                <option value="both">Both</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-gutter-xs">
+              <label className="font-label text-label-md text-light-on-surface">
+                Contact Person
+              </label>
+              <input
+                type="text"
+                value={form.contact_person}
+                onChange={(e) => setForm({ ...form, contact_person: e.target.value })}
+                placeholder="e.g. Vikram Deshmukh"
+                className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-body-sm font-body text-light-on-surface"
+              />
+            </div>
+
+            <div className="flex flex-col gap-gutter-xs">
+              <label className="font-label text-label-md text-light-on-surface">Phone Number</label>
+              <input
+                type="tel"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                placeholder="+91 98220 00000"
+                className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-mono-sm font-mono text-light-on-surface"
+              />
+            </div>
+
+            <div className="flex flex-col gap-gutter-xs">
+              <label className="font-label text-label-md text-light-on-surface">Email</label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                placeholder="accounts@company.in"
+                className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-body-sm font-body text-light-on-surface"
+              />
+            </div>
+
+            <div className="flex flex-col gap-gutter-xs">
+              <label className="font-label text-label-md text-light-on-surface">
+                GSTIN (15-Digit)
+              </label>
+              <input
+                type="text"
+                maxLength={15}
+                value={form.gstin}
+                onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
+                placeholder="27AAACB1234F1Z5"
+                className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-mono-sm font-mono uppercase text-light-on-surface"
+              />
+            </div>
+
+            <div className="flex flex-col gap-gutter-xs">
+              <label className="font-label text-label-md text-light-on-surface">State *</label>
+              <select
+                required
+                value={form.state}
+                onChange={(e) => setForm({ ...form, state: e.target.value })}
+                className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-body-sm font-body text-light-on-surface"
+              >
+                {INDIAN_STATES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-2 flex flex-col gap-gutter-xs">
+              <label className="font-label text-label-md text-light-on-surface">
+                Billing Address
+              </label>
+              <textarea
+                rows={2}
+                value={form.address}
+                onChange={(e) => setForm({ ...form, address: e.target.value })}
+                placeholder="Plot No., MIDC Industrial Area..."
+                className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-body-sm font-body text-light-on-surface"
+              />
+            </div>
+
+            <div className="flex flex-col gap-gutter-xs">
+              <label className="font-label text-label-md text-light-on-surface">City</label>
+              <input
+                type="text"
+                value={form.city}
+                onChange={(e) => setForm({ ...form, city: e.target.value })}
+                placeholder="Pune"
+                className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-body-sm font-body text-light-on-surface"
+              />
+            </div>
+
+            <div className="flex flex-col gap-gutter-xs">
+              <label className="font-label text-label-md text-light-on-surface">PIN Code</label>
+              <input
+                type="text"
+                maxLength={6}
+                value={form.pincode}
+                onChange={(e) => setForm({ ...form, pincode: e.target.value })}
+                placeholder="411026"
+                className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-mono-sm font-mono text-light-on-surface"
+              />
+            </div>
+
+            <div className="flex flex-col gap-gutter-xs">
+              <label className="font-label text-label-md text-light-on-surface">
+                Opening Balance (₹)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.opening_balance}
+                onChange={(e) => setForm({ ...form, opening_balance: Number(e.target.value) })}
+                className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-mono-sm font-mono text-light-on-surface"
+              />
+            </div>
+
+            <div className="flex flex-col gap-gutter-xs">
+              <label className="font-label text-label-md text-light-on-surface">
+                Balance Type
+              </label>
+              <select
+                value={form.opening_balance_type}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    opening_balance_type: e.target.value as 'receivable' | 'payable',
+                  })
+                }
+                className="bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs text-body-sm font-body text-light-on-surface"
+              >
+                <option value="receivable">Receivable (To Collect)</option>
+                <option value="payable">Payable (To Pay)</option>
+              </select>
+            </div>
+
+            <div className="sm:col-span-2 flex items-center gap-gutter-sm">
+              <input
+                id="party-active-toggle"
+                type="checkbox"
+                checked={form.is_active}
+                onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+                className="w-4 h-4 rounded-sm border-border-strong text-light-primary focus:ring-light-primary"
+              />
+              <label
+                htmlFor="party-active-toggle"
+                className="font-label text-label-md text-light-on-surface"
+              >
+                Party is Active
+              </label>
+            </div>
+          </div>
+
+          <footer className="pt-gutter-md border-t border-border-subtle flex items-center justify-end gap-gutter-sm">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="px-gutter-md py-gutter-sm rounded border border-border-strong bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : 'Save Party'}
+            </button>
+          </footer>
+        </form>
+      </Modal>
+
+      {/* Modal: View Party Details */}
+      <Modal
+        isOpen={Boolean(viewParty)}
+        onClose={() => setViewParty(null)}
+        title={viewParty?.name || 'Party Details'}
+        eyebrow={viewParty?.type.toUpperCase()}
+        maxWidth="xl"
+      >
+        {viewParty && (
+          <div className="flex flex-col gap-gutter-md">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm bg-light-surface-container-low border border-border-subtle rounded p-gutter-md">
+              <div>
+                <span className="font-label text-label-sm uppercase text-light-on-surface-variant block">
+                  GSTIN
+                </span>
+                <span className="font-mono text-mono-sm text-light-on-surface">
+                  {viewParty.gstin || 'URP (Unregistered)'}
+                </span>
+              </div>
+              <div>
+                <span className="font-label text-label-sm uppercase text-light-on-surface-variant block">
+                  State
+                </span>
+                <span className="font-body text-body-sm text-light-on-surface">
+                  {viewParty.state}
+                </span>
+              </div>
+              <div>
+                <span className="font-label text-label-sm uppercase text-light-on-surface-variant block">
+                  Contact Person / Phone
+                </span>
+                <span className="font-body text-body-sm text-light-on-surface">
+                  {viewParty.contact_person || '—'} · {viewParty.phone || '—'}
+                </span>
+              </div>
+              <div>
+                <span className="font-label text-label-sm uppercase text-light-on-surface-variant block">
+                  Outstanding Balance
+                </span>
+                <span className="font-mono text-mono-sm text-light-primary">
+                  {formatCurrency(viewParty.outstanding_balance || 0)} (
+                  {viewParty.balance_direction})
+                </span>
+              </div>
+              {viewParty.address && (
+                <div className="sm:col-span-2">
+                  <span className="font-label text-label-sm uppercase text-light-on-surface-variant block">
+                    Address
+                  </span>
+                  <span className="font-body text-body-sm text-light-on-surface">
+                    {viewParty.address}
+                    {viewParty.city ? `, ${viewParty.city}` : ''}{' '}
+                    {viewParty.pincode ? `- ${viewParty.pincode}` : ''}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-gutter-sm">
+              <Link
+                href={`/parties/${viewParty.id}/ledger`}
+                className="px-gutter-md py-gutter-sm rounded border border-border-strong bg-light-surface-container-lowest text-light-on-surface font-label text-label-md"
+              >
+                Open Party Ledger
+              </Link>
+              {canManageParties && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const p = viewParty;
+                    setViewParty(null);
+                    openEditModal(p);
+                  }}
+                  className="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-md"
+                >
+                  Edit Party
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteParty}
+        title="Delete Party"
+        message={`Are you sure you want to delete "${deleteTarget?.name}"? Parties linked to invoices or payments cannot be deleted.`}
+        confirmLabel="Delete Party"
+        variant="danger"
+      />
+    </div>
+  );
+}
+
+export default function PartiesPage() {
+  return (
+    <AppLayout>
+      <Suspense fallback={<div className="py-12 text-center">Loading parties...</div>}>
+        <PartiesContent />
+      </Suspense>
     </AppLayout>
   );
 }

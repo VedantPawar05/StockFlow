@@ -1,111 +1,371 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { 
-  Menu, 
-  Plus, 
-  ArrowDownToLine, 
-  FilePlus, 
-  UserPlus, 
-  CreditCard,
-  Building2
-} from 'lucide-react';
-import { CompanySettings } from '@/types/database';
+import { usePathname, useRouter } from 'next/navigation';
+import { DataService } from '@/lib/storage';
+import { hasPermission } from '@/lib/rbac';
+import { Invoice, Item, UserProfile } from '@/types/database';
+import { formatCurrency } from '@/lib/gst';
 
 interface HeaderProps {
   onMenuToggle: () => void;
-  company: CompanySettings;
-  onOpenStockIn?: () => void;
+  profile: UserProfile | null;
+  lowStockItems: Item[];
+  overdueInvoices: Invoice[];
 }
 
-export const Header: React.FC<HeaderProps> = ({ onMenuToggle, company, onOpenStockIn }) => {
-  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+function getPageMeta(pathname: string | null): { section: string; title: string } {
+  if (!pathname || pathname.startsWith('/dashboard')) {
+    return { section: 'Dashboard', title: 'Dashboard Overview' };
+  }
+  if (pathname.startsWith('/items')) {
+    return { section: 'Inventory', title: 'Inventory Management' };
+  }
+  if (pathname.startsWith('/parties')) {
+    return {
+      section: 'Parties',
+      title: pathname.includes('/ledger') ? 'Party Statement & Ledger' : 'Parties',
+    };
+  }
+  if (pathname.startsWith('/invoices')) {
+    return { section: 'Invoices', title: 'Invoices' };
+  }
+  if (pathname.startsWith('/payments')) {
+    return { section: 'Payments', title: 'Payments' };
+  }
+  if (pathname.startsWith('/reports')) {
+    return { section: 'Reports', title: 'Reports & Analytics' };
+  }
+  if (pathname.startsWith('/settings')) {
+    return { section: 'Settings', title: 'Settings' };
+  }
+  return { section: 'Operations', title: 'StockFlow' };
+}
+
+function getInitials(name?: string | null): string {
+  if (!name) return 'SF';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+export const Header: React.FC<HeaderProps> = ({
+  onMenuToggle,
+  profile,
+  lowStockItems,
+  overdueInvoices,
+}) => {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [globalQuery, setGlobalQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [searchResults, setSearchResults] = useState<
+    Array<{ id: string; label: string; sub: string; href: string; badge: string }>
+  >([]);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  const meta = getPageMeta(pathname);
+  const notifCount = lowStockItems.length + overdueInvoices.length;
+  const canCreateInvoice = hasPermission(profile?.role, 'manage_invoices');
+
+  useEffect(() => {
+    const q = globalQuery.trim();
+    if (!q) {
+      setSearchResults([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      DataService.globalSearch(q)
+        .then(setSearchResults)
+        .catch(() => setSearchResults([]));
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [globalQuery]);
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 sm:px-6 bg-white border-b border-slate-200 shadow-xs">
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-border-subtle print:hidden">
+      <div className="h-16 px-gutter-md lg:px-gutter-xl flex items-center justify-between gap-gutter-md">
+      <div className="flex items-center gap-gutter-md min-w-0">
         <button
+          type="button"
+          aria-label="Open navigation"
           onClick={onMenuToggle}
-          className="p-2 text-slate-500 rounded-lg lg:hidden hover:bg-slate-100 hover:text-slate-800"
-          aria-label="Toggle menu"
+          className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded border border-border-subtle bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container shrink-0"
         >
-          <Menu className="w-5 h-5" />
+          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+            menu
+          </span>
         </button>
 
-        <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
-          <Building2 className="w-3.5 h-3.5 text-sky-600" />
-          <span className="font-semibold text-slate-800">{company.company_name}</span>
-          <span>•</span>
-          <span>State: <strong className="text-slate-700">{company.state}</strong></span>
-          <span>•</span>
-          <span>GSTIN: <strong className="text-slate-700">{company.gstin || 'Unregistered'}</strong></span>
+        <div className="flex flex-col min-w-0">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-gutter-xs">
+            <span className="font-label text-label-sm uppercase text-light-on-surface-variant">
+              Operations
+            </span>
+            <span className="font-label text-label-sm text-light-on-surface-variant">/</span>
+            <span className="font-label text-label-sm uppercase text-light-primary">
+              {meta.section}
+            </span>
+          </nav>
+          <h1 className="font-headline text-headline-md text-light-on-surface leading-tight truncate">
+            {meta.title}
+          </h1>
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5">
-        {/* Quick Action: New Invoice */}
-        <Link
-          href="/invoices/new"
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+      <div className="flex items-center gap-gutter-sm lg:gap-gutter-md shrink-0">
+        {/* Mobile Search Toggle */}
+        <button
+          type="button"
+          aria-label="Toggle search"
+          onClick={() => setMobileSearchOpen((v) => !v)}
+          className="md:hidden inline-flex items-center justify-center w-9 h-9 bg-light-surface-container-lowest text-light-on-surface rounded border border-border-subtle hover:bg-light-surface-container-low"
         >
-          <Plus className="w-3.5 h-3.5" />
-          <span>New Invoice</span>
-        </Link>
+          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+            {mobileSearchOpen ? 'close' : 'search'}
+          </span>
+        </button>
 
-        {/* Quick Actions Dropdown */}
+        {/* Global Search */}
+        <div className="relative hidden md:block">
+          <div className="flex items-center gap-gutter-sm bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs w-64 lg:w-80 focus-within:border-light-primary transition-colors duration-state-change ease-state-change">
+            <span
+              className="material-symbols-outlined text-title-md text-light-on-surface-variant"
+              aria-hidden="true"
+            >
+              search
+            </span>
+            <input
+              type="search"
+              aria-label="Global search"
+              value={globalQuery}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+              onChange={(e) => setGlobalQuery(e.target.value)}
+              placeholder="Search SKU, party, GSTIN, invoice..."
+              className="w-full bg-transparent border-0 p-0 text-body-sm font-body text-light-on-surface placeholder:text-light-on-surface-variant focus:ring-0 focus:outline-none"
+            />
+          </div>
+
+          {searchFocused && globalQuery.trim().length > 0 && (
+            <div className="absolute left-0 right-0 mt-1 bg-light-surface-container-lowest border border-border-strong rounded shadow-lg z-40 overflow-hidden">
+              {searchResults.length === 0 ? (
+                <div className="p-gutter-md font-body text-body-sm text-light-on-surface-variant">
+                  No matching SKUs, parties, or invoices.
+                </div>
+              ) : (
+                <ul className="divide-y divide-border-subtle max-h-80 overflow-y-auto">
+                  {searchResults.map((res) => (
+                    <li key={res.id}>
+                      <button
+                        type="button"
+                        onMouseDown={() => {
+                          setGlobalQuery('');
+                          router.push(res.href);
+                        }}
+                        className="w-full text-left px-gutter-md py-gutter-sm hover:bg-light-surface-container-low flex items-center justify-between gap-gutter-sm"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-title text-title-sm text-light-on-surface truncate">
+                            {res.label}
+                          </div>
+                          <div className="font-body text-body-sm text-light-on-surface-variant truncate">
+                            {res.sub}
+                          </div>
+                        </div>
+                        <span className="font-label text-label-sm px-gutter-xs py-gutter-xs rounded-sm bg-light-surface-container text-light-on-surface-variant shrink-0">
+                          {res.badge}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Notifications Popover */}
         <div className="relative">
           <button
-            onClick={() => setQuickMenuOpen(!quickMenuOpen)}
-            className="flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium transition-colors"
+            type="button"
+            aria-label={`Notifications (${notifCount} alerts)`}
+            onClick={() => setNotifOpen(!notifOpen)}
+            className="relative inline-flex items-center justify-center w-9 h-9 bg-light-surface-container-lowest text-light-on-surface rounded border border-border-subtle hover:bg-light-surface-container-low hover:border-border-strong transition-colors duration-state-change ease-state-change"
           >
-            <span>Quick Actions</span>
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+              notifications
+            </span>
+            {notifCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center px-gutter-xs min-w-4 h-4 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm tabular-nums">
+                {notifCount}
+              </span>
+            )}
           </button>
 
-          {quickMenuOpen && (
+          {notifOpen && (
             <>
-              <div 
-                className="fixed inset-0 z-20" 
-                onClick={() => setQuickMenuOpen(false)} 
-              />
-              <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 text-xs text-slate-700 animate-scaleUp">
-                <Link
-                  href="/items"
-                  onClick={() => setQuickMenuOpen(false)}
-                  className="flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 text-slate-800 font-medium"
-                >
-                  <ArrowDownToLine className="w-4 h-4 text-emerald-600" />
-                  <span>Stock-In Receipt</span>
-                </Link>
-                <Link
-                  href="/invoices/new"
-                  onClick={() => setQuickMenuOpen(false)}
-                  className="flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 text-slate-800 font-medium"
-                >
-                  <FilePlus className="w-4 h-4 text-sky-600" />
-                  <span>Create Invoice</span>
-                </Link>
-                <Link
-                  href="/parties"
-                  onClick={() => setQuickMenuOpen(false)}
-                  className="flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 text-slate-800 font-medium"
-                >
-                  <UserPlus className="w-4 h-4 text-indigo-600" />
-                  <span>Add Party (Customer/Supplier)</span>
-                </Link>
-                <Link
-                  href="/payments"
-                  onClick={() => setQuickMenuOpen(false)}
-                  className="flex items-center gap-2 px-3.5 py-2 hover:bg-slate-50 text-slate-800 font-medium"
-                >
-                  <CreditCard className="w-4 h-4 text-amber-600" />
-                  <span>Record Payment</span>
-                </Link>
+              <div className="fixed inset-0 z-20" onClick={() => setNotifOpen(false)} />
+              <div className="absolute right-0 mt-2 w-80 bg-light-surface-container-lowest border border-border-strong rounded shadow-xl z-30 overflow-hidden">
+                <header className="px-gutter-md py-gutter-sm border-b border-border-subtle bg-light-surface-container-low flex items-center justify-between">
+                  <span className="font-title text-title-sm text-light-on-surface">
+                    Operational Alerts
+                  </span>
+                  <span className="font-label text-label-sm text-light-on-surface-variant tabular-nums">
+                    {notifCount} active
+                  </span>
+                </header>
+                <div className="max-h-80 overflow-y-auto divide-y divide-border-subtle">
+                  {notifCount === 0 ? (
+                    <div className="p-gutter-md font-body text-body-sm text-light-on-surface-variant">
+                      No low-stock or overdue invoice alerts.
+                    </div>
+                  ) : (
+                    <>
+                      {overdueInvoices.slice(0, 5).map((inv) => (
+                        <Link
+                          key={inv.id}
+                          href={`/invoices/${inv.id}`}
+                          onClick={() => setNotifOpen(false)}
+                          className="block px-gutter-md py-gutter-sm hover:bg-light-surface-container-low"
+                        >
+                          <div className="flex items-center justify-between gap-gutter-sm">
+                            <span className="font-mono text-mono-sm text-danger">
+                              {inv.invoice_number} OVERDUE
+                            </span>
+                            <span className="font-mono text-mono-sm text-light-on-surface tabular-nums">
+                              {formatCurrency(Math.max(0, inv.grand_total - inv.paid_amount))}
+                            </span>
+                          </div>
+                          <div className="font-body text-body-sm text-light-on-surface-variant truncate">
+                            {inv.party?.name} · Due {inv.due_date}
+                          </div>
+                        </Link>
+                      ))}
+                      {lowStockItems.slice(0, 5).map((it) => (
+                        <Link
+                          key={it.id}
+                          href="/items?tab=low"
+                          onClick={() => setNotifOpen(false)}
+                          className="block px-gutter-md py-gutter-sm hover:bg-light-surface-container-low"
+                        >
+                          <div className="flex items-center justify-between gap-gutter-sm">
+                            <span className="font-title text-title-sm text-light-on-surface truncate">
+                              {it.name}
+                            </span>
+                            <span className="font-label text-label-sm text-warning shrink-0">
+                              {it.current_stock_qty <= 0 ? 'OUT OF STOCK' : 'LOW STOCK'}
+                            </span>
+                          </div>
+                          <div className="font-body text-body-sm text-light-on-surface-variant">
+                            {it.current_stock_qty} {it.unit_of_measure} remaining (Min{' '}
+                            {it.reorder_threshold})
+                          </div>
+                        </Link>
+                      ))}
+                    </>
+                  )}
+                </div>
               </div>
             </>
           )}
         </div>
+
+        {/* User Avatar & Name */}
+        <Link
+          href="/settings?tab=security"
+          className="hidden sm:flex items-center gap-gutter-sm pl-gutter-sm border-l border-border-subtle hover:opacity-80"
+        >
+          <div className="w-8 h-8 rounded-full bg-light-secondary text-light-on-secondary flex items-center justify-center shrink-0">
+            <span className="font-label text-label-md">
+              {getInitials(profile?.full_name || profile?.email)}
+            </span>
+          </div>
+          <span className="hidden xl:inline font-title text-title-sm text-light-on-surface max-w-[120px] truncate">
+            {profile?.full_name || 'Account'}
+          </span>
+        </Link>
+
+        {/* Prominent Create Invoice CTA (RBAC-gated) */}
+        {canCreateInvoice && (
+          <Link
+            href="/invoices?tab=create"
+            className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm bg-light-primary text-light-on-primary rounded border border-light-primary font-label hover:bg-light-primary-container transition-colors duration-state-change ease-state-change shrink-0"
+          >
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+              add_circle
+            </span>
+            <span className="font-label text-label-lg hidden sm:inline">Create Invoice</span>
+          </Link>
+        )}
       </div>
+      </div>
+
+      {/* Collapsible Mobile Search Panel */}
+      {mobileSearchOpen && (
+        <div className="md:hidden px-gutter-md pb-gutter-sm border-t border-border-subtle bg-light-surface-container-low">
+          <div className="relative pt-gutter-sm">
+            <div className="flex items-center gap-gutter-sm bg-light-surface-container-lowest border border-border-subtle rounded px-gutter-sm py-gutter-xs focus-within:border-light-primary">
+              <span
+                className="material-symbols-outlined text-title-md text-light-on-surface-variant"
+                aria-hidden="true"
+              >
+                search
+              </span>
+              <input
+                type="search"
+                aria-label="Mobile global search"
+                value={globalQuery}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+                onChange={(e) => setGlobalQuery(e.target.value)}
+                placeholder="Search SKU, party, GSTIN, invoice..."
+                className="w-full bg-transparent border-0 p-0 text-body-sm font-body text-light-on-surface placeholder:text-light-on-surface-variant focus:ring-0 focus:outline-none"
+              />
+            </div>
+
+            {searchFocused && globalQuery.trim().length > 0 && (
+              <div className="mt-1 bg-light-surface-container-lowest border border-border-strong rounded shadow-lg overflow-hidden">
+                {searchResults.length === 0 ? (
+                  <div className="p-gutter-md font-body text-body-sm text-light-on-surface-variant">
+                    No matching SKUs, parties, or invoices.
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-border-subtle max-h-64 overflow-y-auto">
+                    {searchResults.map((res) => (
+                      <li key={res.id}>
+                        <button
+                          type="button"
+                          onMouseDown={() => {
+                            setGlobalQuery('');
+                            setMobileSearchOpen(false);
+                            router.push(res.href);
+                          }}
+                          className="w-full text-left px-gutter-md py-gutter-sm hover:bg-light-surface-container-low flex items-center justify-between gap-gutter-sm"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-title text-title-sm text-light-on-surface truncate">
+                              {res.label}
+                            </div>
+                            <div className="font-body text-body-sm text-light-on-surface-variant truncate">
+                              {res.sub}
+                            </div>
+                          </div>
+                          <span className="font-label text-label-sm px-gutter-xs py-gutter-xs rounded-sm bg-light-surface-container text-light-on-surface-variant shrink-0">
+                            {res.badge}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 };

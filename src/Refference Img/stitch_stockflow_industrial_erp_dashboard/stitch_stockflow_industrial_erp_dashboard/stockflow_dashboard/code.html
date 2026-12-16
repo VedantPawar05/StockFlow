@@ -1,0 +1,924 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StockFlow — Industrial Inventory &amp; GST Billing Dashboard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#156A5E',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F5F1',
+        'on-success-container': '#0B463E',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'danger': '#BA1A1A',
+        'on-danger': '#FFFFFF',
+        'danger-container': '#FFDAD6',
+        'on-danger-container': '#93000A',
+        'border-subtle': '#E3E2DF',
+        'border-strong': '#C7C6C4',
+        'light-primary': '#6C1605',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#8C2D19',
+        'light-on-primary-container': '#FFA997',
+        'light-secondary': '#156A5E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#A2EEDF',
+        'light-on-secondary-container': '#1C6E62',
+        'light-tertiary': '#003B57',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#005378',
+        'light-on-tertiary-container': '#8BC6F0',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F6',
+        'light-on-background': '#1A1C1A',
+        'light-surface': '#FAF9F6',
+        'light-surface-dim': '#DBDAD7',
+        'light-surface-bright': '#FAF9F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3F0',
+        'light-surface-container': '#EFEEEB',
+        'light-surface-container-high': '#E9E8E5',
+        'light-surface-container-highest': '#E3E2DF',
+        'light-on-surface': '#1A1C1A',
+        'light-surface-variant': '#FBDCD5',
+        'light-on-surface-variant': '#57423D',
+        'light-outline': '#8A716C',
+        'light-outline-variant': '#DEC0BA',
+        'light-inverse-surface': '#2F312F',
+        'light-inverse-on-surface': '#F2F1EE',
+        'light-inverse-primary': '#FFB4A4',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#FFB4A4',
+        'dark-on-primary': '#630F01',
+        'dark-primary-container': '#8C2D19',
+        'dark-on-primary-container': '#FFA997',
+        'dark-secondary': '#89D4C6',
+        'dark-on-secondary': '#003730',
+        'dark-secondary-container': '#006055',
+        'dark-on-secondary-container': '#8CD8C9',
+        'dark-tertiary': '#92CDF8',
+        'dark-on-tertiary': '#00344D',
+        'dark-tertiary-container': '#005378',
+        'dark-on-tertiary-container': '#8BC6F0',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E2DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383938',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1A1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#292A29',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E2DF',
+        'dark-surface-variant': '#57423D',
+        'dark-on-surface-variant': '#DEC0BA',
+        'dark-outline': '#A58B85',
+        'dark-outline-variant': '#57423D',
+        'dark-inverse-surface': '#E3E2DF',
+        'dark-inverse-on-surface': '#2F312F',
+        'dark-inverse-primary': '#A33D28',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'lg': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '20px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Barlow Condensed"', 'sans-serif'],
+        'headline': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Fragment Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Commissioner:wght@400;500;600;700&amp;family=Fragment+Mono&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+
+  <div class="min-h-[1024px] flex bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-light-scrim/40 z-30 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+    <!-- Left Sidebar -->
+    <aside id="app-sidebar" aria-label="Primary Navigation" class="fixed inset-y-0 left-0 z-40 w-64 min-h-[1024px] bg-light-surface-container-low border-r border-border-subtle flex flex-col justify-between transform -translate-x-full lg:translate-x-0 lg:static lg:shrink-0 transition-transform duration-surface-enter ease-surface-enter" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col">
+        <!-- Brand Identity -->
+        <div class="h-16 px-gutter-lg border-b border-border-subtle flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <div class="w-9 h-9 rounded bg-light-primary flex items-center justify-center shrink-0">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="3" width="8" height="8" rx="1" fill="#FFFFFF"></rect>
+                <rect x="13" y="3" width="8" height="8" rx="1" fill="#FFA997"></rect>
+                <rect x="3" y="13" width="8" height="8" rx="1" fill="#FFA997"></rect>
+                <rect x="13" y="13" width="8" height="8" rx="1" fill="#FFFFFF"></rect>
+              </svg>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface leading-none tracking-tight">StockFlow</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-on-surface-variant">GST &amp; Inventory</span>
+            </div>
+          </div>
+          <button type="button" aria-label="Close navigation" onclick="toggleSidebar(false)" class="lg:hidden p-gutter-xs rounded text-light-on-surface-variant hover:bg-light-surface-container">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav class="p-gutter-md flex flex-col gap-gutter-xs">
+          <a href="#dashboard" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+          <a href="#inventory" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">inventory_2</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Inventory</span>
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-xs py-gutter-xs rounded-sm bg-warning-container text-on-warning-container tabular-nums">18</span>
+          </a>
+          <a href="#parties" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">groups</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Parties</span>
+          </a>
+          <a href="#invoices" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Invoices</span>
+          </a>
+          <a href="#payments" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">account_balance_wallet</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Payments</span>
+          </a>
+          <a href="#reports" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">bar_chart</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Reports</span>
+          </a>
+          <a href="#settings" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- User Profile & Company Info at Bottom -->
+      <div class="p-gutter-md border-t border-border-subtle bg-light-surface-container flex flex-col gap-gutter-sm">
+        <div class="flex flex-col gap-gutter-xs pb-gutter-sm border-b border-border-subtle">
+          <span data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Kulkarni Precision Works</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">GSTIN: 27AABCK4921M1Z5</span>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-9 h-9 rounded-full bg-light-primary-container text-light-on-primary flex items-center justify-center shrink-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md">RK</span>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Rajesh Kulkarni</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Plant Director</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Header -->
+      <header class="sticky top-0 z-20 h-16 bg-light-surface-container-lowest border-b border-border-subtle px-gutter-md lg:px-gutter-xl flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <button type="button" aria-label="Open navigation" onclick="toggleSidebar(true)" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded border border-border-subtle bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">menu</span>
+          </button>
+          <div class="flex flex-col">
+            <nav aria-label="Breadcrumb" class="flex items-center gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-on-surface-variant">Operations</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">/</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-primary">Dashboard</span>
+            </nav>
+            <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface leading-tight">Dashboard Overview</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm lg:gap-gutter-md">
+          <!-- Global Search -->
+          <div class="hidden md:flex items-center gap-gutter-sm bg-light-surface-container-low border border-border-subtle rounded px-gutter-sm py-gutter-xs w-64 lg:w-80 focus-within:border-light-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">search</span>
+            <input type="search" aria-label="Global search" placeholder="Search SKU, party, GSTIN, invoice..." class="w-full bg-transparent border-0 p-0 text-body-sm font-body text-light-on-surface placeholder:text-light-on-surface-variant focus:ring-0">
+          </div>
+
+          <!-- Notification Icon -->
+          <!-- COMPONENT: button-icon -->
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications (3 unread)" onclick="showToast(&#39;3 stock and GST reminders active&#39;)" class="relative inline-flex items-center justify-center w-9 h-9 bg-light-surface-container-lowest text-light-on-surface rounded border border-border-subtle hover:bg-light-surface-container-low hover:border-border-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">notifications</span>
+            <!-- COMPONENT: badge-numeric -->
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center px-gutter-xs min-w-4 h-4 rounded-sm bg-light-primary text-light-on-primary">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">3</span>
+            </span>
+          </button>
+
+          <!-- User Avatar & Profile -->
+          <div class="hidden sm:flex items-center gap-gutter-sm pl-gutter-sm border-l border-border-subtle">
+            <div class="w-8 h-8 rounded-full bg-light-secondary text-light-on-secondary flex items-center justify-center shrink-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md">RK</span>
+            </div>
+            <span data-design-text-token="title-sm" class="hidden xl:inline font-title text-title-sm text-light-on-surface">Rajesh K.</span>
+          </div>
+
+          <!-- Prominent Create Invoice CTA -->
+          <!-- COMPONENT: button-with-icon -->
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" onclick="showToast(&#39;Create GST Invoice modal opened&#39;)" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm bg-light-primary text-light-on-primary rounded border border-light-primary font-label hover:bg-light-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">add_circle</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Create Invoice</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Dashboard Content -->
+      <main class="flex-1 p-gutter-md lg:p-gutter-xl max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-xl">
+
+        <!-- Welcome Section -->
+        <section aria-label="Business Welcome Summary" class="bg-light-surface-container-lowest border border-border-subtle rounded p-gutter-lg flex flex-col lg:flex-row lg:items-center lg:justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">Good morning, Rajesh</h2>
+              <span data-design-text-token="label-md" class="font-label text-label-md px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container-low border border-border-subtle text-light-on-surface-variant">Monday, 14 Dec 2026</span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty max-w-prose">
+              <span class="font-title text-light-on-surface">Kulkarni Precision Works Pvt. Ltd.</span> — FY 2026–27 Q3 dispatch volume is up 11.4% with 4 critical raw-material SKUs below reorder threshold.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm shrink-0">
+            <!-- COMPONENT: button-primary -->
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" onclick="showToast(&#39;Create GST Invoice workspace ready&#39;)" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm bg-light-primary text-light-on-primary rounded border border-light-primary font-label hover:bg-light-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Create Invoice</span>
+            </button>
+            <!-- COMPONENT: button-secondary -->
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" onclick="showToast(&#39;Stock In GRN entry opened&#39;)" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm bg-light-surface-container-lowest text-light-on-surface rounded border border-border-strong font-label hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Stock In</span>
+            </button>
+            <!-- COMPONENT: button-secondary -->
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" onclick="showToast(&#39;Record Party Payment opened&#39;)" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm bg-light-surface-container-lowest text-light-on-surface rounded border border-border-strong font-label hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Record Payment</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Business KPI Section (4 Distinct Metric Cards) -->
+        <section aria-label="Business Key Performance Indicators" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
+          <!-- KPI 1: Total Stock Value -->
+          <!-- COMPONENT: card-outlined -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="h-full bg-light-surface-container-lowest border border-border-subtle rounded p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h3 data-design-text-token="label-md" class="font-label text-label-md uppercase text-light-on-surface-variant">Total Stock Value</h3>
+              <span class="w-8 h-8 rounded bg-light-surface-container-low border border-border-subtle flex items-center justify-center">
+                <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">inventory_2</span>
+              </span>
+            </header>
+            <div class="flex flex-col gap-gutter-xs">
+              <p data-design-text-token="display-lg" class="font-headline text-display-lg text-light-on-surface tabular-nums">₹48,72,450</p>
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-border-subtle">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">3 Pune sheds · 1,284 SKUs</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-success tabular-nums">+4.2% MoM</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- KPI 2: Total Sales -->
+          <!-- COMPONENT: card-outlined -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="h-full bg-light-surface-container-lowest border border-border-subtle rounded p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h3 data-design-text-token="label-md" class="font-label text-label-md uppercase text-light-on-surface-variant">Total Sales</h3>
+              <span class="w-8 h-8 rounded bg-success-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-title-md text-on-success-container" aria-hidden="true">trending_up</span>
+              </span>
+            </header>
+            <div class="flex flex-col gap-gutter-xs">
+              <p data-design-text-token="display-lg" class="font-headline text-display-lg text-light-on-surface tabular-nums">₹1,14,86,900</p>
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-border-subtle">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">142 GST invoices (Dec)</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-success tabular-nums">+11.4% MoM</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- KPI 3: Outstanding Receivables -->
+          <!-- COMPONENT: card-outlined -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="h-full bg-light-surface-container-lowest border border-border-subtle rounded p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h3 data-design-text-token="label-md" class="font-label text-label-md uppercase text-light-on-surface-variant">Outstanding Receivables</h3>
+              <span class="w-8 h-8 rounded bg-warning-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-title-md text-on-warning-container" aria-hidden="true">call_received</span>
+              </span>
+            </header>
+            <div class="flex flex-col gap-gutter-xs">
+              <p data-design-text-token="display-lg" class="font-headline text-display-lg text-light-on-surface tabular-nums">₹18,45,320</p>
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-border-subtle">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">14 buyer invoices open</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-warning tabular-nums">₹4.12L overdue</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- KPI 4: Outstanding Payables -->
+          <!-- COMPONENT: card-outlined -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="h-full bg-light-surface-container-lowest border border-border-subtle rounded p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h3 data-design-text-token="label-md" class="font-label text-label-md uppercase text-light-on-surface-variant">Outstanding Payables</h3>
+              <span class="w-8 h-8 rounded bg-danger-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-title-md text-on-danger-container" aria-hidden="true">call_made</span>
+              </span>
+            </header>
+            <div class="flex flex-col gap-gutter-xs">
+              <p data-design-text-token="display-lg" class="font-headline text-display-lg text-light-on-surface tabular-nums">₹9,64,180</p>
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-border-subtle">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">8 supplier bills due</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">Due 18 Dec</span>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Row 1: Inventory Overview + Quick Actions -->
+        <section aria-label="Inventory Overview and Quick Actions" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch">
+
+          <!-- Inventory Overview (7 cols) -->
+          <article class="lg:col-span-7 bg-light-surface-container-lowest border border-border-subtle rounded p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-center justify-between border-b border-border-subtle pb-gutter-sm">
+              <div>
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Inventory Overview</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Live SKU availability and 7-day warehouse movement</p>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container-low border border-border-subtle text-light-on-surface-variant">Synced 09:15 IST</span>
+            </header>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+              <div class="bg-light-surface-container-low border border-border-subtle rounded p-gutter-md flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md uppercase text-light-on-surface-variant">Total Items</span>
+                <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums">1,284</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-success">98.4% stocked</span>
+              </div>
+              <div class="bg-light-surface-container-low border border-border-subtle rounded p-gutter-md flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md uppercase text-light-on-surface-variant">Low Stock Items</span>
+                <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-warning tabular-nums">18</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Below reorder point</span>
+              </div>
+              <div class="bg-light-surface-container-low border border-border-subtle rounded p-gutter-md flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md uppercase text-light-on-surface-variant">Out of Stock Items</span>
+                <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-danger tabular-nums">3</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Dispatch blocked</span>
+              </div>
+            </div>
+
+            <!-- Inventory Movement Summary -->
+            <div class="pt-gutter-sm border-t border-border-subtle flex flex-col gap-gutter-sm">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">7-Day Inventory Movement Summary</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success tabular-nums">Net +235 units</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs">
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Stock In (GRN Receipts)</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">+1,420 units</span>
+                  </div>
+                  <div class="w-full h-2 bg-light-surface-container rounded-sm overflow-hidden">
+                    <div class="h-full bg-light-secondary w-4/5"></div>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-gutter-xs">
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Stock Out (Dispatched)</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">-1,185 units</span>
+                  </div>
+                  <div class="w-full h-2 bg-light-surface-container rounded-sm overflow-hidden">
+                    <div class="h-full bg-light-primary w-2/3"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Quick Actions (5 cols) -->
+          <article class="lg:col-span-5 bg-light-surface-container-lowest border border-border-subtle rounded p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-center justify-between border-b border-border-subtle pb-gutter-sm">
+              <div>
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Quick Actions</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Direct shortcuts for billing and floor operations</p>
+              </div>
+            </header>
+
+            <div class="grid grid-cols-2 gap-gutter-sm flex-1">
+              <!-- COMPONENT: card-interactive-2 -->
+              <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" onclick="showToast(&#39;Create Invoice opened&#39;)" class="bg-light-surface-container-low border border-border-subtle rounded p-gutter-md flex items-center gap-gutter-sm hover:border-light-primary hover:bg-light-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-title-md text-light-primary shrink-0" aria-hidden="true">receipt_long</span>
+                <div class="min-w-0">
+                  <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Create Invoice</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Tax &amp; e-Way bill</p>
+                </div>
+              </div>
+
+              <!-- COMPONENT: card-interactive-2 -->
+              <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" onclick="showToast(&#39;Add Item SKU form opened&#39;)" class="bg-light-surface-container-low border border-border-subtle rounded p-gutter-md flex items-center gap-gutter-sm hover:border-light-primary hover:bg-light-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-title-md text-light-primary shrink-0" aria-hidden="true">add_box</span>
+                <div class="min-w-0">
+                  <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Add Item</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">New SKU &amp; HSN</p>
+                </div>
+              </div>
+
+              <!-- COMPONENT: card-interactive-2 -->
+              <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" onclick="showToast(&#39;Stock In entry opened&#39;)" class="bg-light-surface-container-low border border-border-subtle rounded p-gutter-md flex items-center gap-gutter-sm hover:border-light-secondary hover:bg-light-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-title-md text-light-secondary shrink-0" aria-hidden="true">south_west</span>
+                <div class="min-w-0">
+                  <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Stock In</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Receive GRN</p>
+                </div>
+              </div>
+
+              <!-- COMPONENT: card-interactive-2 -->
+              <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" onclick="showToast(&#39;Stock Out dispatch opened&#39;)" class="bg-light-surface-container-low border border-border-subtle rounded p-gutter-md flex items-center gap-gutter-sm hover:border-light-primary hover:bg-light-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-title-md text-light-primary shrink-0" aria-hidden="true">north_east</span>
+                <div class="min-w-0">
+                  <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Stock Out</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Issue / Dispatch</p>
+                </div>
+              </div>
+
+              <!-- COMPONENT: card-interactive-2 -->
+              <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" onclick="showToast(&#39;Add Customer / Supplier opened&#39;)" class="bg-light-surface-container-low border border-border-subtle rounded p-gutter-md flex items-center gap-gutter-sm hover:border-light-primary hover:bg-light-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-title-md text-light-on-surface shrink-0" aria-hidden="true">person_add</span>
+                <div class="min-w-0">
+                  <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Add Party</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Customer / Supplier</p>
+                </div>
+              </div>
+
+              <!-- COMPONENT: card-interactive-2 -->
+              <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" onclick="showToast(&#39;Record Payment opened&#39;)" class="bg-light-surface-container-low border border-border-subtle rounded p-gutter-md flex items-center gap-gutter-sm hover:border-light-secondary hover:bg-light-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-title-md text-light-secondary shrink-0" aria-hidden="true">payments</span>
+                <div class="min-w-0">
+                  <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Record Payment</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">NEFT / RTGS / UPI</p>
+                </div>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Row 2: Recent Invoices Table (8 cols) + Low Stock Alerts (4 cols) -->
+        <section aria-label="Recent Invoices and Low Stock Alerts" class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-md items-stretch">
+
+          <!-- Recent Invoices Table (8 cols) -->
+          <article class="xl:col-span-8 bg-light-surface-container-lowest border border-border-subtle rounded flex flex-col">
+            <header class="px-gutter-lg py-gutter-md border-b border-border-subtle flex items-center justify-between gap-gutter-sm">
+              <div>
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Recent GST Invoices</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Latest B2B tax invoices and settlement status</p>
+              </div>
+              <a href="#invoices" data-design-text-token="label-md" class="font-label text-label-md text-light-primary hover:underline">View all invoices</a>
+            </header>
+
+            <div class="w-full overflow-x-auto flex-1">
+              <!-- COMPONENT: table-standard -->
+              <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full">
+                <table class="w-full border-collapse text-left">
+                  <thead class="bg-light-surface-container-low border-b border-border-subtle">
+                    <tr>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                        <span data-design-text-token="label-md">Invoice #</span>
+                      </th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                        <span data-design-text-token="label-md">Customer</span>
+                      </th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                        <span data-design-text-token="label-md">Date</span>
+                      </th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant text-right">
+                        <span data-design-text-token="label-md">Total Amount</span>
+                      </th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant text-right">
+                        <span data-design-text-token="label-md">Paid Amount</span>
+                      </th>
+                      <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                        <span data-design-text-token="label-md">Status</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border-subtle">
+                    <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface">INV-2026-1042</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Bharat Forge Components Pvt Ltd</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">14 Dec 2026</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">₹4,85,200</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">₹4,85,200</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <!-- COMPONENT: badge-success -->
+                        <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container">
+                          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase">Paid</span>
+                        </span>
+                      </td>
+                    </tr>
+
+                    <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface">INV-2026-1041</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Kirloskar Pneumatic Co. Ltd</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">13 Dec 2026</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">₹7,12,840</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">₹4,00,000</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <!-- COMPONENT: badge-warning -->
+                        <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-warning-container text-on-warning-container">
+                          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase">Partial</span>
+                        </span>
+                      </td>
+                    </tr>
+
+                    <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface">INV-2026-1040</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">L&amp;T Heavy Engineering</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">12 Dec 2026</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">₹6,40,000</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">₹0</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <!-- COMPONENT: badge-error -->
+                        <span data-component-id="badge-error" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-danger-container text-on-danger-container">
+                          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase">Unpaid</span>
+                        </span>
+                      </td>
+                    </tr>
+
+                    <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface">INV-2026-1039</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Tata AutoComp Systems</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">10 Dec 2026</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">₹3,28,900</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">₹3,28,900</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <!-- COMPONENT: badge-success -->
+                        <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container">
+                          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase">Paid</span>
+                        </span>
+                      </td>
+                    </tr>
+
+                    <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface">INV-2026-1038</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Godrej Process Equipment</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">09 Dec 2026</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">₹2,95,600</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">₹1,50,000</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <!-- COMPONENT: badge-warning -->
+                        <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-warning-container text-on-warning-container">
+                          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase">Partial</span>
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </article>
+
+          <!-- Low Stock Alerts (4 cols) -->
+          <article class="xl:col-span-4 bg-light-surface-container-lowest border border-border-subtle rounded flex flex-col">
+            <header class="px-gutter-lg py-gutter-md border-b border-border-subtle flex items-center justify-between gap-gutter-sm">
+              <div>
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Low Stock Alerts</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Items requiring immediate replenishment</p>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase px-gutter-sm py-gutter-xs rounded-sm bg-danger-container text-on-danger-container">4 Critical</span>
+            </header>
+
+            <div class="divide-y divide-border-subtle flex-1">
+              <div class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">SS-304 Seamless Pipe 50mm</span>
+                  <div class="flex flex-wrap items-center gap-gutter-sm">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">SKU-SS304-50</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-warning tabular-nums">18 m / Min 50 m</span>
+                  </div>
+                </div>
+                <button type="button" onclick="showToast(&#39;Stock In queued for SKU-SS304-50&#39;)" class="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-border-strong bg-light-surface-container-low text-light-on-surface hover:border-light-primary hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Stock In</span>
+                </button>
+              </div>
+
+              <div class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">CRCA Steel Sheet 2mm (4x8 ft)</span>
+                  <div class="flex flex-wrap items-center gap-gutter-sm">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">SKU-CRCA-02</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-danger tabular-nums">0 sht / Min 25 sht</span>
+                  </div>
+                </div>
+                <button type="button" onclick="showToast(&#39;Stock In queued for SKU-CRCA-02&#39;)" class="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-primary bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Stock In</span>
+                </button>
+              </div>
+
+              <div class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">SKF Deep Groove Bearing 6205</span>
+                  <div class="flex flex-wrap items-center gap-gutter-sm">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">SKU-BRG-6205</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-warning tabular-nums">12 pcs / Min 40 pcs</span>
+                  </div>
+                </div>
+                <button type="button" onclick="showToast(&#39;Stock In queued for SKU-BRG-6205&#39;)" class="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-border-strong bg-light-surface-container-low text-light-on-surface hover:border-light-primary hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Stock In</span>
+                </button>
+              </div>
+
+              <div class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Hydraulic Oil ISO VG 68 (210L)</span>
+                  <div class="flex flex-wrap items-center gap-gutter-sm">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">SKU-HYD-068</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-warning tabular-nums">3 drm / Min 10 drm</span>
+                  </div>
+                </div>
+                <button type="button" onclick="showToast(&#39;Stock In queued for SKU-HYD-068&#39;)" class="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-border-strong bg-light-surface-container-low text-light-on-surface hover:border-light-primary hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Stock In</span>
+                </button>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Row 3: Recent Transactions (Full Width) -->
+        <section aria-label="Recent Transactions" class="bg-light-surface-container-lowest border border-border-subtle rounded flex flex-col">
+          <header class="px-gutter-lg py-gutter-md border-b border-border-subtle flex items-center justify-between gap-gutter-sm">
+            <div>
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Recent Transactions</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Chronological ledger of party settlements, supplier bills, and stock receipts</p>
+            </div>
+            <a href="#payments" data-design-text-token="label-md" class="font-label text-label-md text-light-primary hover:underline">Full ledger</a>
+          </header>
+
+          <div class="w-full overflow-x-auto">
+            <!-- COMPONENT: table-standard -->
+            <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full">
+              <table class="w-full border-collapse text-left">
+                <thead class="bg-light-surface-container-low border-b border-border-subtle">
+                  <tr>
+                    <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                      <span data-design-text-token="label-md">Transaction Description</span>
+                    </th>
+                    <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                      <span data-design-text-token="label-md">Customer / Supplier</span>
+                    </th>
+                    <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                      <span data-design-text-token="label-md">Date</span>
+                    </th>
+                    <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant text-right">
+                      <span data-design-text-token="label-md">Amount</span>
+                    </th>
+                    <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md uppercase text-light-on-surface-variant">
+                      <span data-design-text-token="label-md">Transaction Type</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border-subtle">
+                  <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">RTGS Settlement against INV-2026-1042</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Bharat Forge Components Pvt Ltd</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">14 Dec 2026</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm text-right">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success tabular-nums">+₹4,85,200</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container">Payment In</span>
+                    </td>
+                  </tr>
+
+                  <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">GRN-884: Alloy Steel Bar 40mm (4.2 MT)</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Jindal Stainless Distributors</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">13 Dec 2026</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm text-right">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">₹3,42,000</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-container border border-border-subtle text-light-on-surface">Stock In</span>
+                    </td>
+                  </tr>
+
+                  <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">NEFT Supplier Settlement — PO-2026-419</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">SKF India Industrial Bearings</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">12 Dec 2026</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm text-right">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-danger tabular-nums">-₹1,78,500</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase px-gutter-sm py-gutter-xs rounded-sm bg-danger-container text-on-danger-container">Payment Out</span>
+                    </td>
+                  </tr>
+
+                  <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Part Payment against INV-2026-1041</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Kirloskar Pneumatic Co. Ltd</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">11 Dec 2026</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm text-right">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success tabular-nums">+₹4,00,000</span>
+                    </td>
+                    <td class="px-gutter-md py-gutter-sm">
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container">Payment In</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Lightweight Operational Toast -->
+  <div id="toast-banner" role="status" aria-live="polite" class="fixed bottom-gutter-lg right-gutter-lg z-50 hidden bg-light-inverse-surface text-light-inverse-on-surface px-gutter-md py-gutter-sm rounded border border-border-strong flex items-center gap-gutter-sm">
+    <span class="material-symbols-outlined text-title-md text-light-inverse-primary" aria-hidden="true">check_circle</span>
+    <span id="toast-message" data-design-text-token="body-sm" class="font-body text-body-sm">Action ready</span>
+  </div>
+
+  <script>
+    function toggleSidebar(open) {
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toast-banner');
+      const text = document.getElementById('toast-message');
+      text.textContent = msg;
+      banner.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2600);
+    }
+  </script>
+
+
+</body></html>

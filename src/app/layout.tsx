@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { ToastProvider } from '@/components/ui/Toast';
 
 export const metadata: Metadata = {
-  title: 'BharatStock — Industrial Stock & GST Billing',
-  description: 'Track stock, calculate GST, and manage payments for manufacturers and traders',
+  title: 'StockFlow — Industrial Inventory & GST Billing',
+  description:
+    'Industrial inventory management, GST invoicing, party ledgers, and payment tracking for Indian manufacturers and distributors.',
 };
 
 export default function RootLayout({
@@ -13,8 +15,8 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="bg-slate-50 antialiased text-slate-900 selection:bg-sky-100 selection:text-sky-900">
-        {children}
+      <body className="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-surface-variant selection:text-light-primary">
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );
