@@ -72,19 +72,18 @@ Company profile, GST & tax rules, invoice/inventory/payment preferences, account
 - **Database**: Standalone PostgreSQL (SQL migrations in `database/migrations/`)
 - **PDF & Exports**: `jspdf` + `jspdf-autotable`, XML SpreadsheetML (`.xls`) workbook generator
 - **Email & Storage**: `nodemailer` SMTP (logs links to server output in local dev when SMTP is unconfigured) and local upload storage (`storage/uploads/`) validated by magic bytes & SVG sanitization
-- **Testing**: `vitest` (unit, security static/unit, and PostgreSQL/API integration suites) and `@playwright/test` (E2E browser suite)
 
 ---
 
 ## Quick Start (Local Development)
 
 ### Prerequisites
-- Node.js 18+ (tested on Node 22/24)
-- PostgreSQL 14+ (verified on local PostgreSQL 18 on port `5432`)
+- Node.js 18+
+- PostgreSQL 14+
 
-### 1. Create Databases & Run Migrations
+### 1. Create Database & Apply Migrations
 
-Create separate development (`stockflow_dev`) and test (`stockflow_test`) databases in PostgreSQL, then run the migrations in exact order:
+Create a local PostgreSQL database and apply the migrations in exact order:
 
 1. `database/migrations/001_initial_schema.sql` — Core auth, session, company, inventory, party, invoice, payment, notification, and file tables.
 2. `database/migrations/002_functions_and_triggers.sql` — `set_updated_at()`, triggers, `update_invoice_payment_status()`, and `apply_stock_movement()`.
@@ -94,39 +93,39 @@ Create separate development (`stockflow_dev`) and test (`stockflow_test`) databa
 
 ### 2. Configure Environment Variables
 
-Copy `.env.example` to `.env.local` and configure:
+Copy `.env.example` to `.env.local` and provide your own local values:
 
-- `DATABASE_URL` — PostgreSQL connection string for local dev (`postgresql://postgres:<password>@localhost:5432/stockflow_dev`)
-- `TEST_DATABASE_URL` — Separate PostgreSQL connection string for automated tests (`postgresql://postgres:<password>@localhost:5432/stockflow_test`)
-- `SESSION_SECRET` — Strong random 64-char hex secret
-- `APP_URL` — `http://localhost:3000`
-- `REQUIRE_EMAIL_VERIFICATION` — `false` for local dev (`true` when SMTP is configured)
+- `DATABASE_URL` — Local PostgreSQL connection string (`postgresql://<DB_USER>:<DB_PASSWORD>@<DB_HOST>:5432/<DB_NAME>`)
+- `SESSION_SECRET` — Strong random 64-character hex secret generated locally (e.g. via `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
+- `APP_URL` — Local application URL (`http://localhost:3000`)
+- `REQUIRE_EMAIL_VERIFICATION` — Set to `false` for local dev without SMTP (`true` in production with SMTP configured)
+- `STORAGE_DRIVER` & `STORAGE_LOCAL_DIR` — Local file storage driver configuration (`local` / `./storage/uploads`)
+- Optional SMTP keys (`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASSWORD`, `EMAIL_FROM`)
+
+Never commit `.env` or `.env.local` to version control.
 
 ### 3. Install Dependencies & Start the Server
 
-Starting Next.js launches **both** the UI and backend REST APIs (`/api/*`):
+Starting Next.js launches **both** the frontend UI and backend REST APIs (`/api/*`):
 
-```powershell
-Set-Location 'c:\projects\Billing System\stock-billing-webapp'
+```bash
 npm install
 npm run dev
 ```
 
 Or build and run in production mode:
 
-```powershell
+```bash
 npm run build
 npm run start
 ```
 
-### 4. Sign In (Seeded Local Demo Credentials)
+### 4. Create Your Local Account & Workspace
 
-If you seeded the local demo workspace (and optionally populated sample inventory/parties/invoices with `database/seeds/seed.sql`), open `http://localhost:3000/login` and sign in with:
-
-- **Email**: `Admin@123gmail.com`
-- **Password**: `Admin@123`
-
-*(Note: Seeded credentials are intended strictly for local development/testing.)*
+1. Open `http://localhost:3000/login` and switch to **Create Account**.
+2. Register your own local user credentials (8+ character password).
+3. Complete the **Create Company Workspace** onboarding form to initialize your company profile, GST state, and `owner` role.
+4. *(Optional)* Invite additional team members with `admin`, `accountant`, `inventory_manager`, or `viewer` roles from **Settings → Team & Roles** (`/settings?tab=team`).
 
 ---
 
@@ -138,11 +137,6 @@ If you seeded the local demo workspace (and optionally populated sample inventor
 | `npm run build` | Build production Next.js bundle |
 | `npm run start` | Start production server (after `npm run build`) |
 | `npm run lint` | Run ESLint (`next lint`) |
-| `npm run test` | Run all Vitest suites (`tests/unit`, `tests/security`, `tests/integration`) |
-| `npm run test:unit` | Run unit tests (GST math, accounting/ledger helpers, RBAC, validation) |
-| `npm run test:security` | Run static & unit security checks (CSRF, cookies, SVG upload checks, secret isolation) |
-| `npm run test:integration` | Run live PostgreSQL + API integration tests (requires `TEST_DATABASE_URL` / `DATABASE_URL`) |
-| `npm run test:e2e` | Run Playwright E2E browser tests (requires `TEST_DATABASE_URL` / `DATABASE_URL`) |
 
 ---
 
@@ -167,28 +161,21 @@ stock-billing-webapp/
 │   │   ├── 001_initial_schema.sql
 │   │   ├── 002_functions_and_triggers.sql
 │   │   └── 003_team_invitations_and_indexes.sql
-│   ├── seeds/
-│   │   └── seed.sql
 │   └── schema.sql
 ├── docs/
 │   ├── screenshots/
 │   └── DATABASE_SCHEMA.md
-├── src/
-│   ├── app/
-│   │   ├── api/                 # Backend REST endpoints (auth, items, parties, invoices, payments, reports, team, files)
-│   │   ├── dashboard/           # Executive KPIs & overview
-│   │   ├── invoices/            # GST billing list, create/edit draft, preview, detail
-│   │   ├── items/               # Inventory SKUs, Stock In/Out, movement log
-│   │   ├── login/               # Sign in, sign up, verification, password reset, invite acceptance
-│   │   ├── parties/             # Customers, suppliers, party ledger
-│   │   ├── payments/            # Collections, payouts, payment receipts
-│   │   ├── reports/             # Sales, inventory, financial, GST reports
-│   │   └── settings/            # Workspace settings, RBAC team management, account security
-│   ├── components/              # Layout shell, header search, reusable UI primitives
-│   └── lib/                     # GST math, PDF export, Excel export, RBAC, validation, server DB/auth/email/storage
-└── tests/
-    ├── e2e/                     # Playwright E2E workflows
-    ├── integration/             # Live PostgreSQL + API integration suite
-    ├── security/                # Static & runtime security checks
-    └── unit/                    # Unit tests
+└── src/
+    ├── app/
+    │   ├── api/                 # Backend REST endpoints (auth, items, parties, invoices, payments, reports, team, files)
+    │   ├── dashboard/           # Executive KPIs & overview
+    │   ├── invoices/            # GST billing list, create/edit draft, preview, detail
+    │   ├── items/               # Inventory SKUs, Stock In/Out, movement log
+    │   ├── login/               # Sign in, sign up, verification, password reset, invite acceptance
+    │   ├── parties/             # Customers, suppliers, party ledger
+    │   ├── payments/            # Collections, payouts, payment receipts
+    │   ├── reports/             # Sales, inventory, financial, GST reports
+    │   └── settings/            # Workspace settings, RBAC team management, account security
+    ├── components/              # Layout shell, header search, reusable UI primitives
+    └── lib/                     # GST math, PDF export, Excel export, RBAC, validation, server DB/auth/email/storage
 ```
