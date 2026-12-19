@@ -1,12 +1,20 @@
 import { NextResponse } from 'next/server';
 import { withTransaction } from '@/lib/server/db';
 import { handleApiError, hashToken, HttpError, requireAuth } from '@/lib/server/auth';
+import { checkRateLimit, getClientIp, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
     const session = await requireAuth(request, { requireCompany: false });
+    const ip = getClientIp(request);
+    const rl = await checkRateLimit(`accept-invite:${session.userId}:${ip}`, 15, 15 * 60 * 1000, {
+      failClosed: true,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
     const body = await request.json().catch(() => ({}));
     const rawToken = String(body.token || '').trim();
 

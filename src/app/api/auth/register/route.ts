@@ -10,19 +10,16 @@ import {
   HttpError,
 } from '@/lib/server/auth';
 import { sendVerificationEmail } from '@/lib/server/email';
-import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit';
+import { checkRateLimit, getClientIp, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request);
-    const rl = checkRateLimit(`register:${ip}`, 10, 15 * 60 * 1000);
+    const rl = await checkRateLimit(`register:${ip}`, 10, 15 * 60 * 1000, { failClosed: true });
     if (!rl.allowed) {
-      return NextResponse.json(
-        { error: `Too many registration attempts. Try again in ${rl.retryAfterSec}s.` },
-        { status: 429 }
-      );
+      return rateLimitErrorResponse(rl, `Too many registration attempts. Try again in ${rl.retryAfterSec}s.`);
     }
 
     const body = await request.json().catch(() => ({}));

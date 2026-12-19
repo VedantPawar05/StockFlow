@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AppLayout, useWorkspace } from '@/components/layout/AppLayout';
 import { DataService, ReportsResult } from '@/lib/storage';
 import { formatCurrency } from '@/lib/gst';
-import { exportReportPDF, exportToExcelWorkbook } from '@/lib/export';
+import { exportJsonFile, exportReportPDF, exportToExcelWorkbook } from '@/lib/export';
 import { Badge } from '@/components/ui/Badge';
 import { KpiCard } from '@/components/ui/KpiCard';
 
@@ -147,7 +147,77 @@ function ReportsContent() {
           g.totalTax,
         ]),
       },
+      {
+        name: 'GSTR-1 B2B',
+        headers: ['Invoice #', 'Date', 'Customer Name', 'Buyer GSTIN', 'POS', 'Supply Type', 'Taxable Value', 'CGST', 'SGST', 'IGST', 'Invoice Value'],
+        rows: data.gstr1.b2b.map((b) => [
+          b.invoiceNumber,
+          b.invoiceDate,
+          b.customerName,
+          b.customerGstin,
+          `${b.posCode}-${b.placeOfSupply}`,
+          b.isInterstate ? 'Inter-State' : 'Intra-State',
+          b.taxableValue,
+          b.cgst,
+          b.sgst,
+          b.igst,
+          b.invoiceValue,
+        ]),
+      },
+      {
+        name: 'GSTR-1 B2CL',
+        headers: ['Invoice #', 'Date', 'Customer Name', 'POS', 'Taxable Value', 'IGST', 'Invoice Value'],
+        rows: data.gstr1.b2cl.map((b) => [
+          b.invoiceNumber,
+          b.invoiceDate,
+          b.customerName,
+          `${b.posCode}-${b.placeOfSupply}`,
+          b.taxableValue,
+          b.igst,
+          b.invoiceValue,
+        ]),
+      },
+      {
+        name: 'GSTR-1 B2CS',
+        headers: ['Supply Type', 'POS', 'GST Rate %', 'Invoices', 'Taxable Value', 'CGST', 'SGST', 'IGST', 'Total Tax'],
+        rows: data.gstr1.b2cs.map((s) => [
+          s.supplyType,
+          `${s.posCode}-${s.placeOfSupply}`,
+          `${s.gstRate}%`,
+          s.invoiceCount,
+          s.taxableValue,
+          s.cgst,
+          s.sgst,
+          s.igst,
+          s.totalTax,
+        ]),
+      },
+      {
+        name: 'GSTR-1 HSN',
+        headers: ['HSN Code', 'Description', 'UQC', 'GST Rate %', 'Total Qty', 'Total Value', 'Taxable Value', 'CGST', 'SGST', 'IGST', 'Total Tax'],
+        rows: data.gstr1.hsnSummary.map((h) => [
+          h.hsnCode,
+          h.description,
+          h.uqc,
+          `${h.gstRate}%`,
+          h.totalQty,
+          h.totalValue,
+          h.taxableValue,
+          h.cgst,
+          h.sgst,
+          h.igst,
+          h.totalTax,
+        ]),
+      },
     ]);
+  };
+
+  const handleExportGstr1Json = () => {
+    if (!data) return;
+    exportJsonFile(
+      `GSTR1-${data.gstr1.metadata.filingPeriod || 'export'}.json`,
+      data.gstr1.jsonPayload
+    );
   };
 
   const handleExportPdf = () => {
@@ -189,6 +259,32 @@ function ReportsContent() {
             g.sgst.toFixed(2),
             g.igst.toFixed(2),
             g.totalTax.toFixed(2),
+          ]),
+        },
+        {
+          title: 'GSTR-1 B2B Invoices (Table 4A)',
+          headers: ['Invoice #', 'Date', 'Buyer GSTIN', 'POS', 'Taxable', 'Total Tax', 'Total'],
+          rows: data.gstr1.b2b.map((b) => [
+            b.invoiceNumber,
+            b.invoiceDate,
+            b.customerGstin,
+            `${b.posCode}-${b.placeOfSupply}`,
+            b.taxableValue.toFixed(2),
+            b.totalTax.toFixed(2),
+            b.invoiceValue.toFixed(2),
+          ]),
+        },
+        {
+          title: 'GSTR-1 HSN Summary (Table 12)',
+          headers: ['HSN', 'UQC', 'Rate %', 'Qty', 'Taxable', 'Total Tax', 'Total Value'],
+          rows: data.gstr1.hsnSummary.map((h) => [
+            h.hsnCode,
+            h.uqc,
+            `${h.gstRate}%`,
+            h.totalQty,
+            h.taxableValue.toFixed(2),
+            h.totalTax.toFixed(2),
+            h.totalValue.toFixed(2),
           ]),
         },
       ],
@@ -843,17 +939,26 @@ function ReportsContent() {
                 </div>
 
                 <div className="border border-border-subtle rounded overflow-hidden">
-                  <header className="px-gutter-md py-gutter-sm bg-light-surface-container-low border-b border-border-subtle flex items-center justify-between">
+                  <header className="px-gutter-md py-gutter-sm bg-light-surface-container-low border-b border-border-subtle flex flex-wrap items-center justify-between gap-gutter-sm">
                     <h3 className="font-title text-title-md">
-                      GST Summary by Tax Rate (GSTR-1 Ready)
+                      GST Summary by Tax Rate (Outward Supplies)
                     </h3>
-                    <button
-                      type="button"
-                      onClick={handleExportExcel}
-                      className="font-label text-label-md text-light-primary hover:underline"
-                    >
-                      Export GSTR-1 Excel
-                    </button>
+                    <div className="flex flex-wrap items-center gap-gutter-sm">
+                      <button
+                        type="button"
+                        onClick={handleExportExcel}
+                        className="font-label text-label-md text-light-primary hover:underline"
+                      >
+                        Export GSTR-1 Excel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExportGstr1Json}
+                        className="px-gutter-sm py-gutter-xs rounded border border-light-primary text-light-primary font-label text-label-sm hover:bg-light-surface-container"
+                      >
+                        Download GSTR-1 JSON
+                      </button>
+                    </div>
                   </header>
                   <div className="w-full overflow-x-auto">
                     <table className="w-full border-collapse text-left">
@@ -913,6 +1018,349 @@ function ReportsContent() {
                       </tbody>
                     </table>
                   </div>
+                </div>
+
+                {/* GSTR-1 B2B (Table 4A) */}
+                <div className="border border-border-subtle rounded overflow-hidden">
+                  <header className="px-gutter-md py-gutter-sm bg-light-surface-container-low border-b border-border-subtle flex items-center justify-between">
+                    <div>
+                      <h3 className="font-title text-title-md">
+                        GSTR-1 Table 4A — B2B Invoices ({data.gstr1.b2b.length})
+                      </h3>
+                      <p className="font-body text-body-sm text-light-on-surface-variant">
+                        Taxable supplies to GST-registered customers
+                      </p>
+                    </div>
+                  </header>
+                  <div className="w-full overflow-x-auto">
+                    <table className="w-full border-collapse text-left">
+                      <thead className="bg-light-surface-container-low border-b border-border-subtle">
+                        <tr>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant">
+                            Invoice #
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant">
+                            Date
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant">
+                            Buyer Name
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant">
+                            GSTIN
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant">
+                            POS
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                            Taxable
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                            CGST + SGST
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                            IGST
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                            Invoice Val
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border-subtle">
+                        {data.gstr1.b2b.length === 0 ? (
+                          <tr>
+                            <td colSpan={9} className="p-gutter-md text-center text-body-sm">
+                              No B2B invoices in selected period.
+                            </td>
+                          </tr>
+                        ) : (
+                          data.gstr1.b2b.map((inv) => (
+                            <tr key={inv.invoiceId}>
+                              <td className="px-gutter-sm py-gutter-sm font-mono text-mono-sm">
+                                {inv.invoiceNumber}
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm font-body text-body-sm tabular-nums">
+                                {inv.invoiceDate}
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm font-title text-title-sm">
+                                {inv.customerName}
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm font-mono text-mono-sm">
+                                {inv.customerGstin}
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm font-body text-body-sm">
+                                {inv.posCode} — {inv.placeOfSupply}
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                {formatCurrency(inv.taxableValue)}
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                {formatCurrency(inv.cgst + inv.sgst)}
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                {formatCurrency(inv.igst)}
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm text-light-on-surface">
+                                {formatCurrency(inv.invoiceValue)}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* GSTR-1 B2CL & B2CS */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+                  <div className="border border-border-subtle rounded overflow-hidden">
+                    <header className="px-gutter-md py-gutter-sm bg-light-surface-container-low border-b border-border-subtle">
+                      <h3 className="font-title text-title-md">
+                        GSTR-1 Table 5 — B2CL ({data.gstr1.b2cl.length})
+                      </h3>
+                      <p className="font-body text-body-sm text-light-on-surface-variant">
+                        Inter-state unregistered invoices &gt; {formatCurrency(data.gstr1.metadata.b2clThreshold)}
+                      </p>
+                    </header>
+                    <div className="w-full overflow-x-auto">
+                      <table className="w-full border-collapse text-left">
+                        <thead className="bg-light-surface-container-low border-b border-border-subtle">
+                          <tr>
+                            <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant">
+                              Invoice #
+                            </th>
+                            <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant">
+                              POS
+                            </th>
+                            <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                              Taxable
+                            </th>
+                            <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                              IGST
+                            </th>
+                            <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                              Value
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border-subtle">
+                          {data.gstr1.b2cl.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="p-gutter-md text-center text-body-sm">
+                                No B2CL invoices in selected period.
+                              </td>
+                            </tr>
+                          ) : (
+                            data.gstr1.b2cl.map((inv) => (
+                              <tr key={inv.invoiceId}>
+                                <td className="px-gutter-sm py-gutter-sm font-mono text-mono-sm">
+                                  {inv.invoiceNumber}
+                                </td>
+                                <td className="px-gutter-sm py-gutter-sm font-body text-body-sm">
+                                  {inv.posCode} — {inv.placeOfSupply}
+                                </td>
+                                <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                  {formatCurrency(inv.taxableValue)}
+                                </td>
+                                <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                  {formatCurrency(inv.igst)}
+                                </td>
+                                <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                  {formatCurrency(inv.invoiceValue)}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="border border-border-subtle rounded overflow-hidden">
+                    <header className="px-gutter-md py-gutter-sm bg-light-surface-container-low border-b border-border-subtle">
+                      <h3 className="font-title text-title-md">
+                        GSTR-1 Table 7 — B2CS Summary ({data.gstr1.b2cs.length})
+                      </h3>
+                      <p className="font-body text-body-sm text-light-on-surface-variant">
+                        Consolidated unregistered supplies by state and GST rate
+                      </p>
+                    </header>
+                    <div className="w-full overflow-x-auto">
+                      <table className="w-full border-collapse text-left">
+                        <thead className="bg-light-surface-container-low border-b border-border-subtle">
+                          <tr>
+                            <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant">
+                              Type / POS
+                            </th>
+                            <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                              Rate
+                            </th>
+                            <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                              Taxable
+                            </th>
+                            <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                              Tax
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border-subtle">
+                          {data.gstr1.b2cs.length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="p-gutter-md text-center text-body-sm">
+                                No B2CS supplies in selected period.
+                              </td>
+                            </tr>
+                          ) : (
+                            data.gstr1.b2cs.map((row) => (
+                              <tr key={`${row.supplyType}-${row.posCode}-${row.gstRate}`}>
+                                <td className="px-gutter-sm py-gutter-sm font-body text-body-sm">
+                                  {row.supplyType} · {row.posCode} — {row.placeOfSupply} ({row.invoiceCount})
+                                </td>
+                                <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                  {row.gstRate}%
+                                </td>
+                                <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                  {formatCurrency(row.taxableValue)}
+                                </td>
+                                <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                  {formatCurrency(row.totalTax)}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+
+                {/* GSTR-1 HSN Summary (Table 12) */}
+                <div className="border border-border-subtle rounded overflow-hidden">
+                  <header className="px-gutter-md py-gutter-sm bg-light-surface-container-low border-b border-border-subtle">
+                    <h3 className="font-title text-title-md">
+                      GSTR-1 Table 12 — HSN-Wise Summary ({data.gstr1.hsnSummary.length})
+                    </h3>
+                    <p className="font-body text-body-sm text-light-on-surface-variant">
+                      Grouped outward item supplies by HSN code, UQC, and GST slab
+                    </p>
+                  </header>
+                  <div className="w-full overflow-x-auto">
+                    <table className="w-full border-collapse text-left">
+                      <thead className="bg-light-surface-container-low border-b border-border-subtle">
+                        <tr>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant">
+                            HSN
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant">
+                            Description / UQC
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                            Qty
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                            Rate
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                            Taxable
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                            CGST + SGST
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                            IGST
+                          </th>
+                          <th className="px-gutter-sm py-gutter-xs font-label text-label-sm uppercase text-light-on-surface-variant text-right">
+                            Total Value
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border-subtle">
+                        {data.gstr1.hsnSummary.length === 0 ? (
+                          <tr>
+                            <td colSpan={8} className="p-gutter-md text-center text-body-sm">
+                              No HSN line items in selected period.
+                            </td>
+                          </tr>
+                        ) : (
+                          data.gstr1.hsnSummary.map((h) => (
+                            <tr key={`${h.hsnCode}-${h.uqc}-${h.gstRate}`}>
+                              <td className="px-gutter-sm py-gutter-sm font-mono text-mono-sm">
+                                {h.hsnCode}
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm font-body text-body-sm">
+                                {h.description} · <span className="font-mono text-mono-sm">{h.uqc}</span>
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                {h.totalQty}
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                {h.gstRate}%
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                {formatCurrency(h.taxableValue)}
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                {formatCurrency(h.cgst + h.sgst)}
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                {formatCurrency(h.igst)}
+                              </td>
+                              <td className="px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm">
+                                {formatCurrency(h.totalValue)}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* GSTR-1 Validation Warnings & Schema Readiness */}
+                {(data.gstr1.warnings.length > 0 || !data.gstr1.jsonValidation.valid) && (
+                  <div
+                    role="alert"
+                    className={`border rounded p-gutter-md flex flex-col gap-gutter-xs ${
+                      !data.gstr1.jsonValidation.valid ||
+                      data.gstr1.warnings.some((w) => w.severity === 'error')
+                        ? 'border-danger/40 bg-danger/5 text-danger'
+                        : 'border-warning/40 bg-warning/5 text-warning'
+                    }`}
+                  >
+                    <span className="font-title text-title-sm">
+                      {data.gstr1.jsonValidation.valid
+                        ? `GSTR-1 Validation Notices (${data.gstr1.warnings.length})`
+                        : `GSTR-1 JSON Validation Errors (${data.gstr1.jsonValidation.errors.length}) — Review Before Upload`}
+                    </span>
+                    <ul className="list-disc pl-gutter-md font-body text-body-sm space-y-1">
+                      {data.gstr1.jsonValidation.errors.map((errMsg, idx) => (
+                        <li key={`schema-err-${idx}`}>{errMsg}</li>
+                      ))}
+                      {data.gstr1.warnings.map((w, idx) => (
+                        <li key={`warn-${w.code}-${idx}`}>{w.message}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Document Summary (Table 13) & Compliance Notes */}
+                <div className="bg-light-surface-container-low border border-border-subtle rounded p-gutter-md flex flex-col gap-gutter-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                    <span className="font-title text-title-sm text-light-on-surface">
+                      Table 13 — Document Summary ({data.gstr1.metadata.filingPeriod})
+                    </span>
+                    <span className="font-mono text-mono-sm text-light-on-surface-variant">
+                      Issued: {data.gstr1.docSummary.totalIssued} · Cancelled: {data.gstr1.docSummary.cancelledCount} · Net Issued: {data.gstr1.docSummary.netIssued} · Drafts Excluded: {data.gstr1.docSummary.draftExcludedCount}
+                    </span>
+                  </div>
+                  <p className="font-body text-body-sm text-light-on-surface-variant">
+                    <strong className="font-title text-light-on-surface">Unsupported in StockFlow:</strong>{' '}
+                    {data.gstr1.metadata.unsupportedFeatures.join(' · ')}
+                  </p>
+                  <ul className="list-disc pl-gutter-md font-body text-body-sm text-light-on-surface-variant">
+                    {data.gstr1.metadata.limitations.map((note, idx) => (
+                      <li key={idx}>{note}</li>
+                    ))}
+                  </ul>
                 </div>
               </div>
             )}

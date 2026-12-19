@@ -7,19 +7,16 @@ import {
   requireAuth,
 } from '@/lib/server/auth';
 import { sendVerificationEmail } from '@/lib/server/email';
-import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit';
+import { checkRateLimit, getClientIp, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request);
-    const rl = checkRateLimit(`resend-verify:${ip}`, 5, 15 * 60 * 1000);
+    const rl = await checkRateLimit(`resend-verify:${ip}`, 5, 15 * 60 * 1000, { failClosed: true });
     if (!rl.allowed) {
-      return NextResponse.json(
-        { error: `Too many requests. Try again in ${rl.retryAfterSec}s.` },
-        { status: 429 }
-      );
+      return rateLimitErrorResponse(rl);
     }
 
     const session = await requireAuth(request, { requireCompany: false });

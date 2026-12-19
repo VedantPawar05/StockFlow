@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { withTransaction } from '@/lib/server/db';
 import { handleApiError, HttpError, requireAuth } from '@/lib/server/auth';
 import { getTodayIso } from '@/lib/server/accounting';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 import { Invoice, InvoiceLineItem } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +12,12 @@ export async function POST(request: Request, { params }: { params: { id: string 
     const session = await requireAuth(request, {
       allowedRoles: ['owner', 'admin', 'accountant'],
     });
+    const rl = await checkRateLimit(`invoices-write:${session.companyId}`, 60, 60 * 1000, {
+      failClosed: false,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
 
     await withTransaction(async (client) => {
       const invRes = await client.query<Invoice>(

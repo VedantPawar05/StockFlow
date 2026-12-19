@@ -7,18 +7,32 @@ import {
   requireAuth,
   verifyPassword,
 } from '@/lib/server/auth';
+import { checkRateLimit, getClientIp, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
     const session = await requireAuth(request, { requireCompany: false });
+    const ip = getClientIp(request);
+    const rl = await checkRateLimit(`change-password:${session.userId}:${ip}`, 10, 15 * 60 * 1000, {
+      failClosed: true,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
     const body = await request.json().catch(() => ({}));
-    const currentPassword = body.currentPassword ? String(body.currentPassword) : null;
-    const newPassword = String(body.newPassword || '');
+    const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
 
+    if (!currentPassword) {
+      throw new HttpError(400, 'Current password is required.');
+    }
     if (newPassword.length < 8) {
       throw new HttpError(400, 'New password must be at least 8 characters long.');
+    }
+    if (newPassword === currentPassword) {
+      throw new HttpError(400, 'New password must be different from your current password.');
     }
 
     const newHash = await hashPassword(newPassword);
@@ -31,9 +45,9 @@ export async function POST(request: Request) {
       const user = userRes.rows[0];
       if (!user) throw new HttpError(404, 'User not found.');
 
-      if (currentPassword !== null) {
-        const ok = await verifyPassword(currentPassword, user.password_hash);
-        if (!ok) throw new HttpError(400, 'Current password is incorrect.');
+      const ok = await verifyPassword(currentPassword, user.password_hash);
+      if (!ok) {
+        throw new HttpError(400, 'Current password is incorrect.');
       }
 
       await client.query(`UPDATE public.users SET password_hash = $1 WHERE id = $2`, [

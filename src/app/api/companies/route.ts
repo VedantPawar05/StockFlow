@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { query, withTransaction } from '@/lib/server/db';
 import { handleApiError, HttpError, requireAuth } from '@/lib/server/auth';
 import { isValidGSTIN } from '@/lib/validation';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +22,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const session = await requireAuth(request, { requireCompany: false });
+    const rl = await checkRateLimit(`company-create:${session.userId}`, 5, 15 * 60 * 1000, {
+      failClosed: false,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
     const body = await request.json().catch(() => ({}));
 
     const companyName = String(body.companyName || '').trim();

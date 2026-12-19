@@ -8,7 +8,7 @@ import {
   requireAuth,
 } from '@/lib/server/auth';
 import { sendTeamInviteEmail } from '@/lib/server/email';
-import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit';
+import { checkRateLimit, getClientIp, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,12 +17,9 @@ const INVITABLE_ROLES = ['admin', 'accountant', 'inventory_manager', 'viewer'] a
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request);
-    const rl = checkRateLimit(`team-invite:${ip}`, 20, 15 * 60 * 1000);
+    const rl = await checkRateLimit(`team-invite:${ip}`, 20, 15 * 60 * 1000, { failClosed: true });
     if (!rl.allowed) {
-      return NextResponse.json(
-        { error: `Too many invite requests. Try again in ${rl.retryAfterSec}s.` },
-        { status: 429 }
-      );
+      return rateLimitErrorResponse(rl, `Too many invite requests. Try again in ${rl.retryAfterSec}s.`);
     }
 
     const session = await requireAuth(request, { allowedRoles: ['owner', 'admin'] });

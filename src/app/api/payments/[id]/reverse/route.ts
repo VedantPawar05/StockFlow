@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withTransaction } from '@/lib/server/db';
 import { handleApiError, HttpError, requireAuth } from '@/lib/server/auth';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 import { Payment } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -10,6 +11,12 @@ export async function POST(request: Request, { params }: { params: { id: string 
     const session = await requireAuth(request, {
       allowedRoles: ['owner', 'admin', 'accountant'],
     });
+    const rl = await checkRateLimit(`payments-write:${session.companyId}`, 60, 60 * 1000, {
+      failClosed: false,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
     const body = await request.json().catch(() => ({}));
     const reason = String(body.reason || 'Payment reversed').trim() || 'Payment reversed';
 

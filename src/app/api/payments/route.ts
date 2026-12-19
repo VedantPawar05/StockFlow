@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { query, withTransaction } from '@/lib/server/db';
 import { handleApiError, HttpError, requireAuth } from '@/lib/server/auth';
 import { formatLocalDate, getTodayIso } from '@/lib/server/accounting';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 import { round2 } from '@/lib/gst';
 import { Invoice, Payment } from '@/types/database';
 
@@ -152,6 +153,12 @@ export async function POST(request: Request) {
     const session = await requireAuth(request, {
       allowedRoles: ['owner', 'admin', 'accountant'],
     });
+    const rl = await checkRateLimit(`payments-write:${session.companyId}`, 60, 60 * 1000, {
+      failClosed: false,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
     const body = await request.json().catch(() => ({}));
 
     const paymentType = String(body.payment_type || 'received');
@@ -233,12 +240,22 @@ export async function POST(request: Request) {
         }
       }
 
+      // Serialize per-company TXN sequence generation so concurrent payments never collide
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+        `payments_txn:${session.companyId}`,
+      ]);
+
       const year = new Date().getFullYear();
-      const countRes = await client.query<{ cnt: string }>(
-        `SELECT COUNT(*)::text AS cnt FROM public.payments WHERE company_id = $1`,
-        [session.companyId]
+      const seqRes = await client.query<{ max_seq: string | null }>(
+        `SELECT COALESCE(
+            MAX(NULLIF(substring(transaction_number from $2), '')::bigint),
+            0
+         )::text AS max_seq
+         FROM public.payments
+         WHERE company_id = $1`,
+        [session.companyId, `^TXN-${year}-([0-9]+)$`]
       );
-      let seq = Number(countRes.rows[0]?.cnt || 0) + 1;
+      let seq = Number(seqRes.rows[0]?.max_seq || 0) + 1;
       let txnNumber = `TXN-${year}-${String(seq).padStart(4, '0')}`;
 
       while (true) {

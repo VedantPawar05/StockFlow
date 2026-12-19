@@ -1,19 +1,16 @@
 import { NextResponse } from 'next/server';
 import { withTransaction } from '@/lib/server/db';
 import { handleApiError, hashPassword, hashToken, HttpError } from '@/lib/server/auth';
-import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit';
+import { checkRateLimit, getClientIp, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request);
-    const rl = checkRateLimit(`reset-password:${ip}`, 10, 15 * 60 * 1000);
+    const rl = await checkRateLimit(`reset-password:${ip}`, 10, 15 * 60 * 1000, { failClosed: true });
     if (!rl.allowed) {
-      return NextResponse.json(
-        { error: `Too many requests. Try again in ${rl.retryAfterSec}s.` },
-        { status: 429 }
-      );
+      return rateLimitErrorResponse(rl);
     }
 
     const body = await request.json().catch(() => ({}));

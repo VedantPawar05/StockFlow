@@ -3,6 +3,7 @@ import { query, withTransaction } from '@/lib/server/db';
 import { handleApiError, HttpError, requireAuth } from '@/lib/server/auth';
 import { formatLocalDate, getTodayIso, normalizeInvoiceStatus } from '@/lib/server/accounting';
 import { SaveInvoiceInput, saveInvoiceTransaction } from '@/lib/server/invoices';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 import { round2 } from '@/lib/gst';
 import { Invoice } from '@/types/database';
 
@@ -166,6 +167,12 @@ export async function POST(request: Request) {
     const session = await requireAuth(request, {
       allowedRoles: ['owner', 'admin', 'accountant'],
     });
+    const rl = await checkRateLimit(`invoices-write:${session.companyId}`, 60, 60 * 1000, {
+      failClosed: false,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
     const body = (await request.json().catch(() => ({}))) as SaveInvoiceInput;
 
     const invoiceId = await withTransaction(async (client) => {

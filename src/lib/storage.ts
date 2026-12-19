@@ -19,6 +19,7 @@ import {
   TeamMember,
   WorkspaceContext,
 } from '@/types/database';
+import type { Gstr1Report } from '@/lib/gstr1';
 
 function getCookieValue(name: string): string {
   if (typeof document === 'undefined') return '';
@@ -124,6 +125,7 @@ export interface ReportsResult {
     igst: number;
     totalTax: number;
   }>;
+  gstr1: Gstr1Report;
   customerOutstandings: Party[];
   supplierOutstandings: Party[];
   filteredInvoices: Invoice[];
@@ -195,7 +197,7 @@ export const AuthService = {
     });
   },
 
-  async changePassword(newPassword: string, currentPassword?: string) {
+  async changePassword(newPassword: string, currentPassword: string) {
     return apiRequest<{ ok: boolean; message: string }>('/api/auth/change-password', {
       method: 'POST',
       body: JSON.stringify({ newPassword, currentPassword }),

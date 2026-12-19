@@ -1,12 +1,19 @@
 import { NextResponse } from 'next/server';
 import { handleApiError, HttpError, requireAuth } from '@/lib/server/auth';
 import { storeCompanyFile } from '@/lib/server/storage-provider';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
     const session = await requireAuth(request, { allowedRoles: ['owner', 'admin'] });
+    const rl = await checkRateLimit(`file-upload:${session.companyId}`, 30, 15 * 60 * 1000, {
+      failClosed: true,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
     const formData = await request.formData();
     const file = formData.get('file');
 

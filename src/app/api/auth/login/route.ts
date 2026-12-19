@@ -7,19 +7,16 @@ import {
   HttpError,
   verifyPassword,
 } from '@/lib/server/auth';
-import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit';
+import { checkRateLimit, getClientIp, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request);
-    const rl = checkRateLimit(`login:${ip}`, 15, 15 * 60 * 1000);
+    const rl = await checkRateLimit(`login:${ip}`, 15, 15 * 60 * 1000, { failClosed: true });
     if (!rl.allowed) {
-      return NextResponse.json(
-        { error: `Too many login attempts. Try again in ${rl.retryAfterSec}s.` },
-        { status: 429 }
-      );
+      return rateLimitErrorResponse(rl, `Too many login attempts. Try again in ${rl.retryAfterSec}s.`);
     }
 
     const body = await request.json().catch(() => ({}));

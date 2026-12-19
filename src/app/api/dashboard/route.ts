@@ -3,6 +3,7 @@ import { query } from '@/lib/server/db';
 import { handleApiError, requireAuth } from '@/lib/server/auth';
 import {
   computePartyBalances,
+  computeStockValuationSummary,
   formatLocalDate,
   normalizeInvoiceStatus,
 } from '@/lib/server/accounting';
@@ -64,7 +65,13 @@ export async function GET(request: Request) {
       ),
     ]);
 
-    const items = itemsRes.rows.filter((it) => it.is_active !== false);
+    const {
+      activeItems: items,
+      totalStockValue,
+      lowStockItems,
+      outOfStockItems,
+      alertItems,
+    } = computeStockValuationSummary(itemsRes.rows);
     const invoices = invoicesRes.rows.map(normalizeInvoiceStatus);
     const movements = movementsRes.rows;
     const payments = paymentsRes.rows;
@@ -74,15 +81,6 @@ export async function GET(request: Request) {
       payments,
       movements
     );
-
-    const totalStockValue = round2(
-      items.reduce((sum, i) => sum + i.current_stock_qty * (i.cost_price || i.selling_price), 0)
-    );
-    const lowStockItems = items.filter(
-      (i) => i.current_stock_qty > 0 && i.current_stock_qty <= i.reorder_threshold
-    );
-    const outOfStockItems = items.filter((i) => i.current_stock_qty <= 0);
-    const alertItems = items.filter((i) => i.current_stock_qty <= i.reorder_threshold);
 
     const issuedInvoices = invoices.filter(
       (i) => i.status !== 'draft' && i.status !== 'cancelled'

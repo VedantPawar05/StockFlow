@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withTransaction } from '@/lib/server/db';
 import { handleApiError, HttpError, requireAuth } from '@/lib/server/auth';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +10,12 @@ const ASSIGNABLE_ROLES = ['admin', 'accountant', 'inventory_manager', 'viewer'] 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   try {
     const session = await requireAuth(request, { allowedRoles: ['owner', 'admin'] });
+    const rl = await checkRateLimit(`team-manage:${session.companyId}`, 30, 15 * 60 * 1000, {
+      failClosed: false,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
     const body = await request.json().catch(() => ({}));
 
     if (params.id === session.userId) {
@@ -64,6 +71,12 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
   try {
     const session = await requireAuth(request, { allowedRoles: ['owner', 'admin'] });
+    const rl = await checkRateLimit(`team-manage:${session.companyId}`, 30, 15 * 60 * 1000, {
+      failClosed: false,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
     const url = new URL(request.url);
     const kind = url.searchParams.get('kind') || 'member';
 

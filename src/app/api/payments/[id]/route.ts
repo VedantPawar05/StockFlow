@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withTransaction } from '@/lib/server/db';
 import { handleApiError, HttpError, requireAuth } from '@/lib/server/auth';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 import { round2 } from '@/lib/gst';
 import { Invoice, Payment } from '@/types/database';
 
@@ -11,6 +12,12 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     const session = await requireAuth(request, {
       allowedRoles: ['owner', 'admin', 'accountant'],
     });
+    const rl = await checkRateLimit(`payments-write:${session.companyId}`, 60, 60 * 1000, {
+      failClosed: false,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
     const body = await request.json().catch(() => ({}));
 
     const payment = await withTransaction(async (client) => {

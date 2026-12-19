@@ -6,12 +6,17 @@ import {
   HttpError,
   requireAuth,
 } from '@/lib/server/auth';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function PATCH(request: Request) {
   try {
     const session = await requireAuth(request, { requireCompany: false });
+    const rl = await checkRateLimit(`account:${session.userId}`, 10, 15 * 60 * 1000, { failClosed: true });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
     const body = await request.json().catch(() => ({}));
     const action = String(body.action || '');
     const targetUserId = body.targetUserId ? String(body.targetUserId) : session.userId;

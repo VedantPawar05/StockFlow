@@ -1,4 +1,4 @@
-﻿-- ============================================================================
+-- ============================================================================
 -- StockFlow â€” Migration 001: Standalone PostgreSQL Core Schema
 -- Pure PostgreSQL (Zero Supabase dependencies)
 -- ============================================================================
@@ -529,3 +529,18 @@ CREATE INDEX IF NOT EXISTS idx_payments_company_status_date
     ON public.payments(company_id, status, payment_date DESC);
 CREATE INDEX IF NOT EXISTS idx_stock_movements_company_type_created
     ON public.stock_movements(company_id, type, created_at DESC);
+
+-- ============================================================================
+-- Migration 004: Shared PostgreSQL Rate Limiting Store
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.rate_limits (
+    rate_key TEXT NOT NULL,
+    window_start TIMESTAMPTZ NOT NULL,
+    hit_count INTEGER NOT NULL DEFAULT 1 CHECK (hit_count >= 1),
+    expires_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (rate_key, window_start)
+);
+
+CREATE INDEX IF NOT EXISTS idx_rate_limits_expires_at
+    ON public.rate_limits(expires_at);

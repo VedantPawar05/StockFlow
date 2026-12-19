@@ -86,6 +86,7 @@ function SettingsContent() {
   const [errorMsg, setErrorMsg] = useState('');
 
   // Security password form
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordLoading, setPasswordLoading] = useState(false);
@@ -416,6 +417,10 @@ function SettingsContent() {
   };
 
   const handleUpdatePassword = async () => {
+    if (!currentPassword) {
+      showToast('Please enter your current password.', 'error');
+      return;
+    }
     if (newPassword.length < 8) {
       showToast('New password must be at least 8 characters.', 'error');
       return;
@@ -427,7 +432,8 @@ function SettingsContent() {
 
     setPasswordLoading(true);
     try {
-      await AuthService.changePassword(newPassword);
+      await AuthService.changePassword(newPassword, currentPassword);
+      setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       showToast('Password updated successfully.');
@@ -1466,11 +1472,23 @@ function SettingsContent() {
 
               <div className="pt-gutter-sm border-t border-border-subtle flex flex-col gap-gutter-md">
                 <span className="font-title text-title-sm">Change Password</span>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
                   <div className="flex flex-col gap-gutter-xs">
-                    <label className="font-label text-label-md">New Password</label>
+                    <label className="font-label text-label-md">Current Password *</label>
                     <input
                       type="password"
+                      required
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Enter current password"
+                      className="bg-light-surface-container-low border border-border-strong rounded px-gutter-sm py-gutter-sm text-body-md font-body"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-gutter-xs">
+                    <label className="font-label text-label-md">New Password *</label>
+                    <input
+                      type="password"
+                      required
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Min. 8 characters"
@@ -1478,9 +1496,10 @@ function SettingsContent() {
                     />
                   </div>
                   <div className="flex flex-col gap-gutter-xs">
-                    <label className="font-label text-label-md">Confirm Password</label>
+                    <label className="font-label text-label-md">Confirm Password *</label>
                     <input
                       type="password"
+                      required
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Re-enter new password"

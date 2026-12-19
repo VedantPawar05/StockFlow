@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { query, withTransaction } from '@/lib/server/db';
 import { handleApiError, HttpError, requireAuth } from '@/lib/server/auth';
 import { normalizeInvoiceStatus } from '@/lib/server/accounting';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 import { Invoice } from '@/types/database';
 import { SaveInvoiceInput, saveInvoiceTransaction } from '@/lib/server/invoices';
 
@@ -40,6 +41,12 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     const session = await requireAuth(request, {
       allowedRoles: ['owner', 'admin', 'accountant'],
     });
+    const rl = await checkRateLimit(`invoices-write:${session.companyId}`, 60, 60 * 1000, {
+      failClosed: false,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
     const body = (await request.json().catch(() => ({}))) as SaveInvoiceInput;
 
     const invoiceId = await withTransaction(async (client) => {
@@ -68,6 +75,12 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
     const session = await requireAuth(request, {
       allowedRoles: ['owner', 'admin', 'accountant'],
     });
+    const rl = await checkRateLimit(`invoices-write:${session.companyId}`, 60, 60 * 1000, {
+      failClosed: false,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
 
     await withTransaction(async (client) => {
       const invRes = await client.query<Invoice>(

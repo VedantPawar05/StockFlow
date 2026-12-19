@@ -1,5 +1,52 @@
-import { Invoice, LedgerEntry, Party, Payment, StockMovement } from '@/types/database';
+import { Invoice, Item, LedgerEntry, Party, Payment, StockMovement } from '@/types/database';
 import { round2 } from '@/lib/gst';
+
+/**
+ * Resolves the unit cost used for inventory stock valuation:
+ * prefers positive `cost_price`, falling back to `selling_price` (or 0).
+ */
+export function getItemUnitValuationCost(
+  item: Pick<Item, 'cost_price' | 'selling_price'>
+): number {
+  const cost = Number(item.cost_price || 0);
+  if (cost > 0) return cost;
+  return Number(item.selling_price || 0);
+}
+
+/**
+ * Computes current active-only stock valuation and stock-alert buckets.
+ * Inactive items (`is_active === false`) are excluded from current valuation
+ * and stock counts while remaining available elsewhere for historical reporting.
+ */
+export function computeStockValuationSummary(allItems: Item[]) {
+  const activeItems = allItems.filter((it) => it.is_active !== false);
+  const totalStockValue = round2(
+    activeItems.reduce(
+      (sum, item) =>
+        sum + Number(item.current_stock_qty || 0) * getItemUnitValuationCost(item),
+      0
+    )
+  );
+  const lowStockItems = activeItems.filter((item) => {
+    const qty = Number(item.current_stock_qty || 0);
+    const threshold = Number(item.reorder_threshold || 0);
+    return qty > 0 && qty <= threshold;
+  });
+  const outOfStockItems = activeItems.filter(
+    (item) => Number(item.current_stock_qty || 0) <= 0
+  );
+  const alertItems = activeItems.filter(
+    (item) => Number(item.current_stock_qty || 0) <= Number(item.reorder_threshold || 0)
+  );
+
+  return {
+    activeItems,
+    totalStockValue,
+    lowStockItems,
+    outOfStockItems,
+    alertItems,
+  };
+}
 
 export function formatLocalDate(d: Date): string {
   const year = d.getFullYear();

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query, withTransaction } from '@/lib/server/db';
 import { handleApiError, HttpError, requireAuth } from '@/lib/server/auth';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -87,6 +88,12 @@ export async function POST(request: Request) {
     const session = await requireAuth(request, {
       allowedRoles: ['owner', 'admin', 'inventory_manager'],
     });
+    const rl = await checkRateLimit(`stock-write:${session.companyId}`, 60, 60 * 1000, {
+      failClosed: false,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
     const body = await request.json().catch(() => ({}));
 
     const itemId = String(body.itemId || '');

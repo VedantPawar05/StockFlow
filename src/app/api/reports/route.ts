@@ -3,25 +3,41 @@ import { query } from '@/lib/server/db';
 import { handleApiError, requireAuth } from '@/lib/server/auth';
 import {
   computePartyBalances,
+  computeStockValuationSummary,
   formatLocalDate,
+  getItemUnitValuationCost,
   normalizeInvoiceStatus,
 } from '@/lib/server/accounting';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 import { round2 } from '@/lib/gst';
-import { Invoice, Item, Party, Payment, StockMovement } from '@/types/database';
+import { buildGstr1Report } from '@/lib/gstr1';
+import { Company, Invoice, Item, Party, Payment, StockMovement } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
     const session = await requireAuth(request, { skipCsrf: true });
+    const rl = await checkRateLimit(`reports-read:${session.companyId}`, 60, 60 * 1000, {
+      failClosed: false,
+    });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl);
+    }
+
     const url = new URL(request.url);
     const dateFrom = url.searchParams.get('from') || undefined;
     const dateTo = url.searchParams.get('to') || undefined;
 
-    const [itemsRes, partiesRes, invoicesRes, movementsRes, paymentsRes] = await Promise.all([
-      query<Item>(`SELECT * FROM public.items WHERE company_id = $1 ORDER BY created_at DESC`, [
-        session.companyId,
-      ]),
+    const [companyRes, itemsRes, partiesRes, invoicesRes, movementsRes, paymentsRes] =
+      await Promise.all([
+        query<Pick<Company, 'id' | 'gstin' | 'state'>>(
+          `SELECT id, gstin, state FROM public.companies WHERE id = $1 LIMIT 1`,
+          [session.companyId]
+        ),
+        query<Item>(`SELECT * FROM public.items WHERE company_id = $1 ORDER BY created_at DESC`, [
+          session.companyId,
+        ]),
       query<Party>(`SELECT * FROM public.parties WHERE company_id = $1 ORDER BY name ASC`, [
         session.companyId,
       ]),
@@ -60,7 +76,13 @@ export async function GET(request: Request) {
       ),
     ]);
 
-    const items = itemsRes.rows;
+    const allItems = itemsRes.rows;
+    const {
+      activeItems: items,
+      totalStockValue: totalStockValuation,
+      lowStockItems,
+      outOfStockItems,
+    } = computeStockValuationSummary(allItems);
     const invoices = invoicesRes.rows.map(normalizeInvoiceStatus);
     const movements = movementsRes.rows;
     const payments = paymentsRes.rows;
@@ -71,17 +93,24 @@ export async function GET(request: Request) {
       movements
     );
 
-    const inRange = (d?: string | null) => {
+    const inRange = (d?: string | Date | null) => {
       if (!d) return true;
-      const day = d.includes('T') ? formatLocalDate(new Date(d)) : d;
+      const day =
+        d instanceof Date
+          ? formatLocalDate(d)
+          : d.includes('T')
+          ? formatLocalDate(new Date(d))
+          : d.slice(0, 10);
       if (dateFrom && day < dateFrom) return false;
       if (dateTo && day > dateTo) return false;
       return true;
     };
 
-    const filteredInvoices = invoices.filter(
-      (i) => i.status !== 'draft' && i.status !== 'cancelled' && inRange(i.invoice_date)
+    const invoicesInRange = invoices.filter((i) => inRange(i.invoice_date));
+    const filteredInvoices = invoicesInRange.filter(
+      (i) => i.status !== 'draft' && i.status !== 'cancelled'
     );
+    const gstr1 = buildGstr1Report(companyRes.rows[0] || null, invoicesInRange, dateFrom, dateTo);
     const filteredMovements = movements.filter((m) => inRange(m.created_at));
     const filteredPayments = payments.filter(
       (p) => p.status !== 'reversed' && inRange(p.payment_date)
@@ -92,7 +121,7 @@ export async function GET(request: Request) {
     const purchaseMovements = filteredMovements.filter(
       (m) => m.type === 'in' && m.reference_type === 'purchase_receipt'
     );
-    const itemById = new Map(items.map((i) => [i.id, i]));
+    const itemById = new Map(allItems.map((i) => [i.id, i]));
     const totalPurchases = round2(
       purchaseMovements.reduce((s, m) => {
         const unitCost = m.unit_cost ?? itemById.get(m.item_id)?.cost_price ?? 0;
@@ -219,13 +248,8 @@ export async function GET(request: Request) {
         .reduce((s, p) => s + p.amount, 0)
     );
 
-    const totalStockValuation = round2(
-      items.reduce((s, i) => s + i.current_stock_qty * (i.cost_price || i.selling_price), 0)
-    );
-    const lowStockCount = items.filter(
-      (i) => i.current_stock_qty > 0 && i.current_stock_qty <= i.reorder_threshold
-    ).length;
-    const outOfStockCount = items.filter((i) => i.current_stock_qty <= 0).length;
+    const lowStockCount = lowStockItems.length;
+    const outOfStockCount = outOfStockItems.length;
     const stockInCount = round2(
       filteredMovements.filter((m) => m.type === 'in').reduce((s, m) => s + m.quantity, 0)
     );
@@ -247,7 +271,7 @@ export async function GET(request: Request) {
         soldQty,
         stockQty: it.current_stock_qty,
         turnover,
-        valuation: round2(it.current_stock_qty * (it.cost_price || it.selling_price)),
+        valuation: round2(Number(it.current_stock_qty || 0) * getItemUnitValuationCost(it)),
         velocity,
       };
     });
@@ -283,6 +307,7 @@ export async function GET(request: Request) {
         totalTax: round2(cgstSum + sgstSum + igstSum),
       },
       gstBySlab: Array.from(gstSlabMap.values()).sort((a, b) => b.gstRate - a.gstRate),
+      gstr1,
       customerOutstandings,
       supplierOutstandings,
       filteredInvoices,

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withTransaction } from '@/lib/server/db';
 import { handleApiError, hashToken, HttpError } from '@/lib/server/auth';
-import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit';
+import { checkRateLimit, getClientIp, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,12 +49,9 @@ async function verifyToken(rawToken: string) {
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request);
-    const rl = checkRateLimit(`verify-email:${ip}`, 15, 15 * 60 * 1000);
+    const rl = await checkRateLimit(`verify-email:${ip}`, 15, 15 * 60 * 1000, { failClosed: true });
     if (!rl.allowed) {
-      return NextResponse.json(
-        { error: `Too many verification attempts. Try again in ${rl.retryAfterSec}s.` },
-        { status: 429 }
-      );
+      return rateLimitErrorResponse(rl, `Too many verification attempts. Try again in ${rl.retryAfterSec}s.`);
     }
 
     const body = await request.json().catch(() => ({}));
@@ -67,6 +64,12 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rl = await checkRateLimit(`verify-email:${ip}`, 15, 15 * 60 * 1000, { failClosed: true });
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl, `Too many verification attempts. Try again in ${rl.retryAfterSec}s.`);
+    }
+
     const url = new URL(request.url);
     const token = url.searchParams.get('token') || '';
     const result = await verifyToken(token.trim());

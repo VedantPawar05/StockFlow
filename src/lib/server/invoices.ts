@@ -76,6 +76,7 @@ export async function saveInvoiceTransaction(
 
   let invId: string;
   let invNumber: string;
+  const existingDraftItemIds = new Set<string>();
 
   if (payload.id) {
     const existingRes = await client.query<Invoice>(
@@ -89,6 +90,11 @@ export async function saveInvoiceTransaction(
     }
     invId = existing.id;
     invNumber = payload.invoice_number?.trim() || existing.invoice_number;
+    const prevLinesRes = await client.query<{ item_id: string }>(
+      `SELECT item_id FROM public.invoice_items WHERE invoice_id = $1`,
+      [invId]
+    );
+    prevLinesRes.rows.forEach((r) => existingDraftItemIds.add(r.item_id));
     await client.query(`DELETE FROM public.invoice_items WHERE invoice_id = $1`, [invId]);
   } else {
     const prefix = settings.invoice_prefix || 'INV-2627-';
@@ -137,6 +143,16 @@ export async function saveInvoiceTransaction(
     invId = insInv.rows[0].id;
   }
 
+  // Lock distinct items in deterministic ascending UUID order before stock movements to prevent deadlocks
+  const uniqueItemIds = Array.from(new Set(payload.items.map((l) => l.item_id))).sort();
+  const lockedItemsRes = await client.query<Item>(
+    targetStatus !== 'draft'
+      ? `SELECT * FROM public.items WHERE company_id = $1 AND id = ANY($2::uuid[]) ORDER BY id ASC FOR UPDATE`
+      : `SELECT * FROM public.items WHERE company_id = $1 AND id = ANY($2::uuid[]) ORDER BY id ASC`,
+    [companyId, uniqueItemIds]
+  );
+  const lockedItemsMap = new Map<string, Item>(lockedItemsRes.rows.map((it) => [it.id, it]));
+
   let subtotal = 0;
   let discountTotal = 0;
   let cgstTotal = 0;
@@ -144,12 +160,11 @@ export async function saveInvoiceTransaction(
   let igstTotal = 0;
 
   for (const line of payload.items) {
-    const itemRes = await client.query<Item>(
-      `SELECT * FROM public.items WHERE id = $1 AND company_id = $2 LIMIT 1`,
-      [line.item_id, companyId]
-    );
-    const item = itemRes.rows[0];
+    const item = lockedItemsMap.get(line.item_id);
     if (!item) throw new HttpError(404, `Line item ${line.item_id} not found.`);
+    if (item.is_active === false && (!payload.id || !existingDraftItemIds.has(item.id))) {
+      throw new HttpError(400, `Item "${item.name}" is inactive and cannot be added to an invoice.`);
+    }
 
     const qty = Number(line.quantity ?? 0);
     const rate = Number(line.rate ?? item.selling_price);

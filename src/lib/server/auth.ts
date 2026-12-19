@@ -21,8 +21,23 @@ export interface AuthSession {
   csrfToken: string;
 }
 
+const DEV_FALLBACK_SESSION_SECRET = 'dev-insecure-session-secret-change-in-prod';
+
+export function getSessionSecret(): string {
+  const secret = process.env.SESSION_SECRET?.trim();
+  if (process.env.NODE_ENV === 'production') {
+    if (!secret || secret === DEV_FALLBACK_SESSION_SECRET) {
+      throw new Error(
+        'Server configuration error: SESSION_SECRET environment variable must be set to a strong secret in production.'
+      );
+    }
+    return secret;
+  }
+  return secret || DEV_FALLBACK_SESSION_SECRET;
+}
+
 export function hashToken(rawToken: string): string {
-  const secret = process.env.SESSION_SECRET || 'dev-insecure-session-secret-change-in-prod';
+  const secret = getSessionSecret();
   return crypto.createHmac('sha256', secret).update(rawToken).digest('hex');
 }
 
